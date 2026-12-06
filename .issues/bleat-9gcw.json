@@ -2,10 +2,22 @@
   "id": "bleat-9gcw",
   "title": "version: moduleVersionFrom pseudoVersionRE is $-anchored — +dirty pseudo-versions bypass it",
   "description": "Observed in M6 live smoke: a working-tree build advertised serverInfo version 0.0.0-20261206...-d2219ee0a2b0+dirty instead of falling back to 0.1.0. internal/cli/cli.go pseudoVersionRE ends with $ so the +dirty build-metadata suffix defeats the pseudo-version match; moduleVersionFrom returns the raw pseudo-version as if it were a release tag. Fix: strip +build-metadata before matching (or allow optional +suffix in the RE), add a table row for +dirty pseudo-versions. Affects bleat version output and MCP serverInfo.",
-  "status": "open",
+  "status": "closed",
   "priority": 3,
   "issue_type": "bug",
+  "assignee": "greg",
   "created_at": "2026-12-06T20:59:37.876387714Z",
   "created_by": "greg",
-  "updated_at": "2026-12-06T20:59:37.876387714Z"
+  "updated_at": "2026-12-06T22:50:11.013717273Z",
+  "started_at": "2026-12-06T22:49:20.060271275Z",
+  "closed_at": "2026-12-06T22:50:11.013717273Z",
+  "close_reason": "Strip +build-metadata before pseudo-version match; +dirty falls back correctly; host-verified + live smoke",
+  "comments": [
+    {
+      "id": "73e701d9-9a32-4349-b891-3755c014d998",
+      "author": "greg",
+      "text": "Fixed: moduleVersionFrom now strips +build-metadata (strings.IndexByte '+') before the $-anchored pseudoVersionRE match, so a +dirty pseudo-version falls back to defaultVersion instead of leaking through as a release tag. Real tags with metadata (+incompatible, dirty release tree) keep the v-less tag. Added TestModuleVersionFrom rows: v0.0.0-...+dirty and v0.3.1-0....+dirty -> \"\"; v1.2.0+incompatible -> 1.2.0; v0.3.1+dirty -> 0.3.1. Host gate: gofmt clean, go build ./... OK, go test ./... -count=1 ALL ok. Live dirty-tree build smoke: /tmp/bleat-9gcw version -> 'bleat version 0.1.0' (was the +dirty pseudo-version). Affects bleat version + MCP serverInfo. Landed uncommitted pending owner commit approval.",
+      "created_at": "2026-12-06T22:50:11.005628729Z"
+    }
+  ]
 }

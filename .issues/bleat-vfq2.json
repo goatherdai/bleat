@@ -1,0 +1,22 @@
+{
+  "id": "bleat-vfq2",
+  "title": "MCP live verification round-trip (test artifact)",
+  "description": "Temporary issue exercising the live bleat MCP tools end-to-end (create/claim/comment/note/dep/close/reopen). Safe to close; will be closed by the test itself.",
+  "notes": "Live MCP note path verified.",
+  "status": "closed",
+  "priority": 2,
+  "issue_type": "task",
+  "assignee": "greg",
+  "created_at": "2026-12-06T21:32:18.208597205Z",
+  "created_by": "greg",
+  "updated_at": "2026-12-06T21:32:55.955758497Z",
+  "started_at": "2026-12-06T21:32:23.491549076Z",
+  "comments": [
+    {
+      "id": "ddf544b6-74d0-481c-8316-4b3557576647",
+      "author": "greg",
+      "text": "Live MCP comment path verified.",
+      "created_at": "2026-12-06T21:32:23.496385320Z"
+    }
+  ]
+}
