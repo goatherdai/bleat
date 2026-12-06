@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/goatherdai/billy/internal/store"
+	"github.com/goatherdai/bleat/internal/store"
 )
 
 // bdExport is a trimmed bd 1.3.1 `--all` export: precomputed counts, legacy dep

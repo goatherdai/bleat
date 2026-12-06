@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/goatherdai/billy/internal/store"
+	"github.com/goatherdai/bleat/internal/store"
 )
 
 func (e *Env) cmdInit(f *flags, operands []string) int {
@@ -32,7 +32,7 @@ func (e *Env) cmdInit(f *flags, operands []string) int {
 		e.printJSON(store.InitJSON(st.Dir, cfg.Prefix, cfg.TrackMemories))
 		return 0
 	}
-	fmt.Fprintf(e.Stdout, "Initialized billy store at %s (prefix: %s)\n", st.Dir, cfg.Prefix)
+	fmt.Fprintf(e.Stdout, "Initialized bleat store at %s (prefix: %s)\n", st.Dir, cfg.Prefix)
 	return 0
 }
 

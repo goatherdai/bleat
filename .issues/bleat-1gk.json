@@ -1,0 +1,25 @@
+{
+  "id": "bleat-1gk",
+  "title": "M1: spike follow-ups — lossless import, field clearing, reviewer LOWs, unverified bd envelopes",
+  "description": "Deferred (non-HIGH) reviewer findings from the bleat spike (bleat-by6), to land in M1: (1) LOSSLESS IMPORT — ImportJSONL drops unmodeled bd fields (due_at, defer_until, spec_id, pinned, gates); capture unknown keys into Extra map[string]json.RawMessage or warn, so M3 migration is provably lossless (store reviewer M4). (2) Update field clearing — --assignee= / --design= are no-ops; need explicitly-empty distinction (cli M4). (3) external_ref envelope position unpinned — add golden fixture (cli M5). (4) LOWs: dead code (jsonI64, TrimID, LeadTime dead-knob behind stats hardcoded 0, unused valueFlags), ID suffix modulo bias (reject-sample ≥252), writeConfig reuse atomic helper, metaKV HTML-escaping/compact inconsistency, duplicate-edge dedup in index, LoadAll skip transient ErrNotFound, compat test label [0] vs element 1, comments_omitted position pin, textArg spacing, printIssueLine duplication. (5) Unverified bd behaviors for M2 gate: reopen envelope counts, bd list default limit (ready default limit 100 + stderr hint IS verified). Full reviewer reports: subagent_jobs bg-3 (store, 1H+4M+7L) and bg-4 (cli, 4H+6M+4L).",
+  "acceptance_criteria": "Import provably lossless (unknown fields preserved or explicitly reported); update can clear fields; remaining reviewer LOWs dispositioned; M2 gates re-check reopen envelope + list default limit against live bd.",
+  "status": "closed",
+  "priority": 2,
+  "issue_type": "task",
+  "assignee": "Gregory Buchenberger",
+  "owner": "buchenberg@users.noreply.github.com",
+  "created_at": "2026-12-06T09:11:21.000000000Z",
+  "created_by": "Gregory Buchenberger",
+  "updated_at": "2026-12-06T09:50:45.000000000Z",
+  "started_at": "2026-12-06T09:35:12.000000000Z",
+  "closed_at": "2026-12-06T09:50:45.000000000Z",
+  "close_reason": "All spike follow-ups dispositioned in M1 waves A/B + fix round: lossless import via Issue.Extra (due_at/defer_until/spec_id/pinned/gates + big metadata ints round-trip byte-for-byte); update field clearing via flag-presence tracking; external_ref position live-verified; reopen no-counts verified; list no-default-cap (bd help dead knob) documented; where shape matched; metadata no-HTML-escape; textArg fidelity; reviewer LOWs fixed (dead code, registry dedup, prime polish, forget asymmetry, MemoriesIgnored broadening, slug-collision documented); test gaps filled.",
+  "dependencies": [
+    {
+      "created_at": "2026-12-06T09:23:24.000000000Z",
+      "created_by": "Gregory Buchenberger",
+      "depends_on_id": "bleat-e73",
+      "type": "parent"
+    }
+  ]
+}

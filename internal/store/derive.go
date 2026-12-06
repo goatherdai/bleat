@@ -270,7 +270,7 @@ func compareCreated(a, b *Issue) bool {
 	return a.ID < b.ID
 }
 
-// Stats is the aggregate summary behind `billy stats`.
+// Stats is the aggregate summary behind `bleat stats`.
 type Stats struct {
 	Total      int
 	Open       int

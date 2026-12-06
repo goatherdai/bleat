@@ -14,7 +14,7 @@ import (
 // MemoriesDirName is the subdirectory holding one JSON file per memory.
 const MemoriesDirName = "memories"
 
-// GitignoreName is the ignore file billy writes inside the database directory.
+// GitignoreName is the ignore file bleat writes inside the database directory.
 const GitignoreName = ".gitignore"
 
 const (

@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/goatherdai/billy/internal/store"
+	"github.com/goatherdai/bleat/internal/store"
 )
 
 func assertNoDupKeys(t *testing.T, raw string) {
@@ -402,16 +402,16 @@ func TestImportShape(t *testing.T) {
 	}
 }
 
-func TestBillyDirDiscovery(t *testing.T) {
+func TestBleatDirDiscovery(t *testing.T) {
 	h := newHarness(t)
 	dir := filepath.Join(t.TempDir(), "s")
 	if code := h.run("init", "--prefix", "bt", "--dir", dir); code != 0 {
 		t.Fatalf("init --dir exit=%d stderr=%s", code, h.err.String())
 	}
-	t.Setenv("BILLY_DIR", dir)
-	// A different Cwd still discovers the store via BILLY_DIR.
+	t.Setenv("BLEAT_DIR", dir)
+	// A different Cwd still discovers the store via BLEAT_DIR.
 	if m := decodeObject(t, h.mustRun(t, "where", "--json")); m["prefix"] != "bt" || m["path"] != dir {
-		t.Fatalf("BILLY_DIR discovery: %v", m)
+		t.Fatalf("BLEAT_DIR discovery: %v", m)
 	}
 }
 

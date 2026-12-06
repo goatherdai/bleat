@@ -3,10 +3,10 @@ package cli
 import (
 	"time"
 
-	"github.com/goatherdai/billy/internal/store"
+	"github.com/goatherdai/bleat/internal/store"
 )
 
-// searchDefaultLimit is billy's silent default for search: 50 rows, no hint.
+// searchDefaultLimit is bleat's silent default for search: 50 rows, no hint.
 const searchDefaultLimit = 50
 
 // cmdSearch: substring match over TITLE and ID, every status by default.

@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/goatherdai/billy/internal/store"
+	"github.com/goatherdai/bleat/internal/store"
 )
 
 // synthCount mirrors the real yaah export size the spike measures against.

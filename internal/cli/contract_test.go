@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/goatherdai/billy/internal/cli"
+	"github.com/goatherdai/bleat/internal/cli"
 )
 
 type harness struct {
@@ -115,7 +115,7 @@ func createIssue(t *testing.T, h *harness, title string) map[string]any {
 
 func TestVersionAndExit(t *testing.T) {
 	h := newHarness(t)
-	if got := h.mustRun(t, "version"); got != "billy version 0.1.0" {
+	if got := h.mustRun(t, "version"); got != "bleat version 0.1.0" {
 		t.Fatalf("version = %q", got)
 	}
 	if code := h.run("bogus-verb"); code != 2 {
@@ -131,7 +131,7 @@ func TestNotInitializedExit3(t *testing.T) {
 	if code := h.run("list"); code != 3 {
 		t.Fatalf("uninitialized exit = %d, want 3", code)
 	}
-	if !strings.Contains(h.err.String(), "Error: no billy store found") {
+	if !strings.Contains(h.err.String(), "Error: no bleat store found") {
 		t.Fatalf("stderr = %q", h.err.String())
 	}
 	if code := h.run("show"); code != 3 { // discovery precedes operand check

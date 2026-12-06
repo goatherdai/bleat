@@ -1,4 +1,4 @@
-// Package store implements billy's file-per-issue database: one deterministic
+// Package store implements bleat's file-per-issue database: one deterministic
 // JSON file per issue under .issues/, with every derived value (blocked/ready,
 // counts, the reverse dependency index) computed at read time.
 package store
@@ -165,7 +165,7 @@ type Issue struct {
 	Comments         []Comment    `json:"comments,omitempty"`
 	EstimatedMinutes *int         `json:"estimated_minutes,omitempty"`
 	Metadata         Meta         `json:"metadata,omitempty"`
-	// Extra holds every bd field billy does not model, captured verbatim
+	// Extra holds every bd field bleat does not model, captured verbatim
 	// (RawMessage) so import/export is lossless. It never appears in CLI
 	// envelopes and is only re-emitted in stored files and exports.
 	Extra map[string]json.RawMessage `json:"-"`
@@ -261,7 +261,7 @@ func (i *Issue) RemoveDependency(dependsOn, typ string) bool {
 	return removed
 }
 
-// NormalizeDepType folds the dep-type vocabulary onto billy's three types.
+// NormalizeDepType folds the dep-type vocabulary onto bleat's three types.
 func NormalizeDepType(t string) string {
 	switch strings.ToLower(strings.TrimSpace(t)) {
 	case "", "blocks", "blocked-by", "blocked_by", "blockedby", "depends-on", "depends_on", "dependson":

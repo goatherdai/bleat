@@ -1,0 +1,39 @@
+{
+  "id": "bleat-e73",
+  "title": "Git-native issue tracker (bleat): distinct product with its own API",
+  "description": "Owner decision 2026-12-06: replace Dolt-backed beads with a standalone git-native issue tracker (bleat, this repo). Issues = git-tracked file-per-issue (.issues/<id>.json), no server/DoltHub. bd-compatible CLI + --json so the existing beads-mcp Python wrapper keeps working via BEADS_PATH. GitHub sync = one-way push first (external_ref + last-pushed hash, comment dedup markers, sub-issues for parent-child). Migration from full `bd export --all` (the passive export is lossy), IDs preserved verbatim. Parallel cheap trial of bd's no-db JSONL-only mode in a scratch clone of yaah (NOT the live repo).\n\nFull design: docs/DESIGN.md in this repo (canonical plan lives in yaah at .agents/plans/git-native-issue-tracker/PLAN.md).\n\nMigrated from yaah tracker epic yaah-zon9 (closed there with a pointer to this issue).\n\nAudit evidence (2026-12-06): 664 issues / 1.79MB export; ~10 bd verbs actually used (prime/ready/show/list/create/update --claim/close/comment/remember/where); bd does not serve MCP — beads-mcp shells out to `bd … --json` (21 tools); external_ref already holds 196 canonical GitHub issue URLs. Vocabularies to normalize: related vs relates-to, parent-child vs parent, priority::*/type::* state labels duplicating fields, dotted child IDs duplicating parent edges.\n",
+  "acceptance_criteria": "Bleat-native API (docs/API.md) implemented with contract tests; store+core verbs passing; lossless one-time migration from full bd export (IDs preserved, dry-run round-trips); agent integration via bleat CLI + skill (CLI-only decision; NO beads interop/integration goal); github push --dry-run matches push behavior; coexistence with beads verified; any cutover authorized by owner per-repo.",
+  "notes": "Cutover: repo tracking migrated beads->bleat via docs/MIGRATION.md. bd export --all (8 issues) -> import --dry-run census (would_import 8, parent_child 5) -> import 8/8 -> doctor healthy -> export/import/export BYTE-IDENTICAL, normalization-aware field diff 0. .beads/ retained as history; bleat is now the live tracker here.",
+  "status": "open",
+  "priority": 2,
+  "issue_type": "epic",
+  "created_at": "2026-12-06T08:46:04.000000000Z",
+  "created_by": "greg",
+  "updated_at": "2026-12-06T10:27:11.121077963Z",
+  "comments": [
+    {
+      "id": "70a7c728-470f-5298-a079-74d1a57890f9",
+      "author": "Gregory Buchenberger",
+      "text": "Tracker switched to JSONL-only mode (no-db: true): issues live in git-tracked .beads/issues.jsonl, no Dolt for reads/writes. This repo dogfoods the git-tracked workflow; bleat itself will use file-per-issue storage to avoid the single-file merge hotspot. Migrated from yaah-zon9/yaah-dwx5 (closed there).",
+      "created_at": "2026-12-06T08:46:49.000000000Z"
+    },
+    {
+      "id": "d27e5917-783c-5524-bb1d-a98cf8ac310f",
+      "author": "Gregory Buchenberger",
+      "text": "JSONL-only write-path verification: this comment must land in .beads/issues.jsonl",
+      "created_at": "2026-12-06T08:48:06.000000000Z"
+    },
+    {
+      "id": "3441ef23-f866-5091-8286-540b3b9965d0",
+      "author": "Gregory Buchenberger",
+      "text": "FINDING (no-db trial, premature result): no-db is a DEAD KNOB in bd 1.3.1. With no-db: true in config.yaml (bd config get confirms true), both an existing store and a FRESH bd init --from-jsonl still create embedded Dolt (metadata.json backend=dolt), and writes land in Dolt, not .beads/issues.jsonl. The documented 'JSONL-only, no Dolt database' mode is not honored. Fallback adopted: embedded Dolt stays local-only (no server, no DoltHub; sync.remote is git+https), export.auto=true + export.git-add=true keep the git-TRACKED .beads/issues.jsonl fresh after writes — issues ride with the repo. Pure JSONL-only storage is exactly what bleat itself must implement; this finding is design evidence for bleat-e73.",
+      "created_at": "2026-12-06T08:48:32.000000000Z"
+    },
+    {
+      "id": "e4f9a559-8527-5742-8e33-20aa61e1700a",
+      "author": "Gregory Buchenberger",
+      "text": "OWNER PIVOT 2026-12-06: bleat is a DISTINCT product — the bd-shaped CLI/JSON surface must GO ENTIRELY (not just the branding). Own bleat command, clean consistent API, coexists with beads (.issues vs .beads). MCP integration decision: CLI-ONLY for now (agents drive bleat via bash + skill; native bleat-mcp is a possible later milestone; the beads-mcp BEADS_PATH swap path is DEAD). Filed bleat-bto (P1) for the rebuild: bleat-native API spec docs/API.md, one issue schema everywhere, bd-quirk layer removed, golden-compat tests replaced by bleat contract tests. SURVIVES: storage engine, derived state, verb semantics, lossless bd JSONL import (M3 migration input), memories, doctor, no-cache decision. Epic acceptance criteria need re-scoping: 'beads-mcp drives bleat end-to-end' replaced by 'bleat CLI contract tests + agent skill integration'; M2 becomes CLI-contract/skill gate, M5 cutover is optional per-repo coexistence, not forced replacement.",
+      "created_at": "2026-12-06T09:55:56.000000000Z"
+    }
+  ]
+}

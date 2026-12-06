@@ -1,0 +1,25 @@
+{
+  "id": "bleat-n9n",
+  "title": "M3: migration dry-run + round-trip idempotence + migration procedure doc",
+  "description": "M3 per DESIGN.md: migration tooling + dry-run on the real export. Import already works losslessly (Extra preservation, normalization, ID preservation — host-verified 669 issues). Missing: (1) bleat import --dry-run — parse/validate/normalize in memory, report {dry_run, would_import, skipped, existing_ids, normalization counts, unknown-field census} with ZERO writes; (2) round-trip idempotence: export→import→export byte-identical, pinned by store tests with bd-shaped fixtures (unknown fields, big metadata ints, all dep types, comments); (3) docs/MIGRATION.md — the cutover procedure (full bd export --all at cutover, NOT the lossy passive file; import; doctor; round-trip diff; keep .beads read-only until trust); (4) API.md import row + dry-run semantics; (5) host verification on the real export with normalization-aware field-level diff vs bd export.",
+  "acceptance_criteria": "import --dry-run reports what would happen without writing; export→import→export round-trip byte-idempotent (test-pinned); host-verified on the real 669-issue export with a normalization-aware field-level diff vs the bd export; migration procedure documented (docs/MIGRATION.md); API.md updated.",
+  "status": "closed",
+  "priority": 2,
+  "issue_type": "task",
+  "assignee": "Gregory Buchenberger",
+  "owner": "buchenberg@users.noreply.github.com",
+  "created_at": "2026-12-06T10:15:45.000000000Z",
+  "created_by": "Gregory Buchenberger",
+  "updated_at": "2026-12-06T10:19:38.000000000Z",
+  "started_at": "2026-12-06T10:16:02.000000000Z",
+  "closed_at": "2026-12-06T10:19:38.000000000Z",
+  "close_reason": "M3 delivered: import --dry-run with zero-write census, byte-idempotent round-trip pinned by tests and host-verified on the real 669-issue export, 0 normalization-aware field diffs vs bd export, docs/MIGRATION.md cutover procedure, API.md updated.",
+  "comments": [
+    {
+      "id": "392b3caa-1342-52ed-bb87-5933cacfbb5c",
+      "author": "Gregory Buchenberger",
+      "text": "M3 COMPLETE + host-verified on the real 669-issue export. import --dry-run: {dry_run:true, existing_ids:0, normalization:{blocked_by:0,parent_child:451,relates_to:20}, skipped:0, unknown_fields:{}, would_import:669}, ZERO writes (file count unchanged); single shared parseJSONL so dry-run and import cannot drift. Round-trip: export→import(fresh)→export BYTE-IDENTICAL on real data; store test pins synthetic bd-shaped fixture (all 6 dep types, comments, lease/_type/counts stripped, 30-digit metadata int, unknown fields). Normalization-aware field-level diff vs bd export: 0 diffs across all 669 issues (accounting: dep-type renames, derived/lease/_type strip, priority::*/type::* label strip, timestamp format→9-digit). doctor healthy. docs/MIGRATION.md written (full bd export --all at cutover, never the lossy passive file; dry-run→import→doctor→round-trip diff; coexistence end state). API.md import row updated. Two one-line defects from the dispatch fixed by orchestrator (census key double-quoting; dry-run flag verified boolean-only in knownFlags). Bonus: tightened parity test (bleat-03x) caught REAL drift — close/reopen omitted comments while update/note/show include them; fixed renderStateChange to ShowJSON, API.md view rule made explicit (object verbs + show include comments; only list-shaped omit). All gates green.",
+      "created_at": "2026-12-06T10:19:37.000000000Z"
+    }
+  ]
+}

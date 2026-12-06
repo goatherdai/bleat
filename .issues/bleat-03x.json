@@ -1,0 +1,16 @@
+{
+  "id": "bleat-03x",
+  "title": "Tighten one-schema parity test (notes stripping) + re-frame yaah PLAN.md for the pivot",
+  "description": "From the pivot review: internal/cli/round2_test.go stripVolatile removes BOTH comments and notes from the one-schema parity comparison. comments is legitimately view-gated, but notes is an ordinary stored field omitted-when-empty — stripping it means a verb that wrongly drops a NON-EMPTY notes would pass the parity pin. Tighten: compare the SAME issue (identical content) across all issue-returning verbs and strip only comments; keep a separate omitted-when-empty assertion for notes. Also consider: yaah-side PLAN.md (.agents/plans/git-native-issue-tracker/PLAN.md) still describes the bd-compatible goal and beads-mcp M2 gate — needs re-framing to match the pivot (cross-repo doc edit, owner approval).",
+  "status": "closed",
+  "priority": 3,
+  "issue_type": "task",
+  "assignee": "Gregory Buchenberger",
+  "owner": "buchenberg@users.noreply.github.com",
+  "created_at": "2026-12-06T10:10:11.000000000Z",
+  "created_by": "Gregory Buchenberger",
+  "updated_at": "2026-12-06T10:19:38.000000000Z",
+  "started_at": "2026-12-06T10:15:44.000000000Z",
+  "closed_at": "2026-12-06T10:19:38.000000000Z",
+  "close_reason": "Parity test tightened: same-issue comparisons, exact key parity, only comments removed for list-shaped verbs — and it immediately caught real close/reopen comments drift (fixed renderStateChange → ShowJSON; API.md view rule explicit). yaah PLAN.md re-framed with a pivot notice (uncommitted in yaah repo, reported to owner). Bleat agent skill written at .agents/skills/bleat/SKILL.md."
+}

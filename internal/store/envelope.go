@@ -148,7 +148,7 @@ func DepActionJSON(issueID, dependsOn, typ, action string) string {
 	return renderObject(o, false, 0)
 }
 
-// CommentJSON renders one comment object for `billy comment`.
+// CommentJSON renders one comment object for `bleat comment`.
 func CommentJSON(issueID string, c Comment) string {
 	o := commentKV(c, issueID)
 	sortKV(o)

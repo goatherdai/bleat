@@ -1,0 +1,45 @@
+{
+  "id": "bleat-bto",
+  "title": "Pivot: strip bd-shaped surface, design bleat-native CLI/API (distinct product)",
+  "description": "Owner pivot 2026-12-06: bleat is a distinct product and the bd-shaped CLI/JSON surface must GO. Rebuild the presentation layer as a clean bleat-native API: one consistent issue JSON schema from every verb (deterministic key order, one timestamp precision, real booleans, derived fields always present), own flag conventions, own error/version wording, no lease shims or bd quirks. Keep: storage engine, derived state, verb semantics, lossless bd JSONL import (migration), memories, doctor. Replace golden-compat tests with bleat API contract tests. Re-frame README/DESIGN.md (distinct product coexisting with beads; bd-compat is no longer a goal). MCP integration path (beads-mcp BEADS_PATH swap) is dead — owner to choose CLI-only v1 / adapter shim / native bleat-mcp. Migration M3 unaffected (bd export remains the input).",
+  "acceptance_criteria": "Bleat-native API spec (docs/API.md) approved; CLI rebuilt to the spec with one consistent envelope; bd-quirk layer and golden-compat tests removed/replaced by bleat contract tests; bd JSONL import still lossless; docs re-framed (distinct product, coexistence); real-data import + derived-state parity re-verified; MCP integration path decided and filed.",
+  "status": "closed",
+  "priority": 1,
+  "issue_type": "task",
+  "assignee": "Gregory Buchenberger",
+  "owner": "buchenberg@users.noreply.github.com",
+  "created_at": "2026-12-06T09:54:55.000000000Z",
+  "created_by": "Gregory Buchenberger",
+  "updated_at": "2026-12-06T10:10:11.000000000Z",
+  "started_at": "2026-12-06T09:55:57.000000000Z",
+  "closed_at": "2026-12-06T10:10:11.000000000Z",
+  "close_reason": "bd-shaped surface removed entirely; bleat-native API (docs/API.md) implemented with one issue schema everywhere, real types, own exit codes/wording, table-driven contract tests covering every verb row; two-reviewer fix round (P1-P13) host-verified; real-data import lossless with zero Extra envelope leak; derived-state semantics preserved (ready-set diff 0 vs oracle); docs re-framed as distinct product with no-interop non-goal.",
+  "dependencies": [
+    {
+      "created_at": "2026-12-06T09:55:56.000000000Z",
+      "created_by": "Gregory Buchenberger",
+      "depends_on_id": "bleat-e73",
+      "type": "parent"
+    }
+  ],
+  "comments": [
+    {
+      "id": "91378ff5-bce9-5d61-a631-f12428252a68",
+      "author": "Gregory Buchenberger",
+      "text": "Owner clarification 2: 'some of the commands might be the same but in no way should we strive for interoperability or integration.' Interop/integration with beads is an explicit NON-GOAL at every layer; verb-name coincidence is generic vocabulary. docs/API.md written as the bleat-native contract (one issue schema, alphabetical keys, fixed 9-digit timestamps, real booleans, derived always present, exit 0/1/2/3, own wording, BLEAT_DIR only, memories array, no lease shims). bd JSONL import reframed as ONE-TIME migration bridge (input-only), not interchange. MCP integration: CLI-only (owner-confirmed). Rebuild dispatch next: strip bd presentation layer, implement API.md, replace golden-compat tests with contract tests, re-frame README/DESIGN/SPIKE.",
+      "created_at": "2026-12-06T09:56:24.000000000Z"
+    },
+    {
+      "id": "9c8bceba-a94e-5eb4-8d84-fa1ca7545e9c",
+      "author": "Gregory Buchenberger",
+      "text": "Pivot rebuild LANDED (proposal:...:14 via continue after budget exhaustion): bd presentation layer deleted (ArrayOpts/lease shims/schema_version/comments_omitted/raw-vs-enriched split/BEADS_DIR/bd goldens), one issueKV schema everywhere (alphabetical envelopes, fixed 9-digit UTC, derived always present, single dep-edge form, view rule comments-in-show-only), exit 0/1/2/3 ('no bleat store found'), 'bleat version 0.1.0', memories ARRAY + real bools, flag allowlist (unknown flag exit 2), README/DESIGN/SPIKE re-framed (distinct product, no-interop non-goal, migration=one-time bridge). Host smoke: version/uninit/unknown-flag/create-shape/memories/669-import all correct; ready-set diff vs bd semantics oracle = 0; stats now clean keys {total,open,in_progress,closed,blocked,ready}. Two reviewers (bg-12: 2H+4M+4L, bg-13: 2H+5M+5L) found: Extra leaking into envelopes (contract DECIDED: storage+export only), revision/_type import-strip gap → duplicate envelope members, export positional silently discarded (1MB to stdout — confirmed live), dep add/remove intended-not-achieved action, ready limit guard half-survived, --dir dead knob, unvalidated status/priority, doctor schema_version off-contract, dead T.Sec(), duplicate builders, example-shaped contract tests with whole API.md rows unpinned. API.md amended with all contract decisions; fix round bg-14 dispatched (P1-P13 incl. table-driven contract test from API.md rows).",
+      "created_at": "2026-12-06T10:03:08.000000000Z"
+    },
+    {
+      "id": "b5763458-29bd-54e9-bd94-7fc9183dcc6a",
+      "author": "Gregory Buchenberger",
+      "text": "PIVOT COMPLETE. Fix round (proposal:...:18, P1-P13) landed via apply; host verification all green: export positional/--output/stdout routes work; dep add/remove report ACHIEVED action (added/unchanged/removed/unchanged) + dangling target refused exit 1; --limit=-1/abc exit 2 on ready AND search; --dir rejected outside init; status/priority validated exit 2; help-with-positional exit 0; import-no-path exit 2; Extra leak = 0 across all 669 real issues (envelopes alphabetical, derived always present); stats clean keys; ready-set diff vs bd semantics oracle = 0. bd surface fully gone: no BEADS_DIR, no lease shims, no schema_version, no bd goldens, 'bleat version 0.1.0', 'no bleat store found' exit 3. Contract = docs/API.md; table-driven contract test covers every verb row. Minor follow-up filed: parity test strips notes along with comments (weakens the one-schema pin for non-empty notes). docs/DESIGN.md + README re-framed (distinct product, no-interop non-goal, one-time migration bridge). Tree landed-but-uncommitted pending owner authorization.",
+      "created_at": "2026-12-06T10:10:10.000000000Z"
+    }
+  ]
+}

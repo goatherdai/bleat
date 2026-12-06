@@ -1,0 +1,45 @@
+{
+  "id": "bleat-by6",
+  "title": "Spike: prove file-per-issue store, bd JSON compat, and git concurrency before M1",
+  "description": "Owner-approved spike (2026-12-06) to de-risk docs/DESIGN.md before M1. Three bets: (1) file-per-issue store with deterministic JSON + derived state is fast enough at 664-issue scale that the SQLite cache can be deferred — measure full-scan list/ready latency on the real yaah export; (2) bd CLI/JSON compatibility — capture golden --json envelopes + exit codes from live bd 1.3.1 and the exact arg shapes beads-mcp's bd_client.py passes, implement init/create/show/list/ready/update --claim/close/dep/comment with --json and diff against goldens in tests; (3) git concurrency — two worktrees editing different issues merge cleanly, same-issue edits are genuine 3-way conflicts, claim is one atomic file write. Deliverables: Go skeleton (cmd/bleat + internal/store), ~8 verbs, golden-compat tests, read-only import of the real export + latency report, findings → M1 bead breakdown. OUT of scope: SQLite/FTS5, GitHub sync, memories, MCP end-to-end (M2 gate).",
+  "acceptance_criteria": "Go module builds; core verbs pass golden-compat tests against captured bd 1.3.1 envelopes; latency numbers measured on the real 664-issue export; concurrency demo shows clean cross-issue merges; findings report posted here with M1 bead breakdown recommendation.",
+  "status": "closed",
+  "priority": 2,
+  "issue_type": "task",
+  "assignee": "Gregory Buchenberger",
+  "owner": "buchenberg@users.noreply.github.com",
+  "created_at": "2026-12-06T08:55:17.000000000Z",
+  "created_by": "Gregory Buchenberger",
+  "updated_at": "2026-12-06T09:23:26.000000000Z",
+  "started_at": "2026-12-06T08:55:50.000000000Z",
+  "closed_at": "2026-12-06T09:23:26.000000000Z",
+  "close_reason": "Spike complete: file-per-issue store proven fast enough without cache (20-30ms at 669 issues), bd JSON/CLI compat verified set-identical against live bd (ready 353/353, blocked 13/13, stats exact), git concurrency demonstrated. 14 reviewer defects fixed with regression tests. Findings in docs/SPIKE.md; follow-ups bleat-1gk.",
+  "dependencies": [
+    {
+      "created_at": "2026-12-06T08:55:50.000000000Z",
+      "created_by": "Gregory Buchenberger",
+      "depends_on_id": "bleat-e73",
+      "type": "parent"
+    }
+  ],
+  "comments": [
+    {
+      "id": "993bb6aa-9acb-53ef-b826-29cdfbe56362",
+      "author": "Gregory Buchenberger",
+      "text": "Spike recon complete (host-side, bd 1.3.1 live capture in .scratch/spike/goldens/). Key compat facts for M1: (1) beads-mcp 1.3.4 invokes [bd, verb, flags, --actor=, --no-auto-flush, --no-auto-import, --json, --, operands] — the `--` terminator and no-op globals are load-bearing; version gate parses first semver from `bd version`, requires ≥0.9.0. (2) Envelope asymmetry: create/comment --json = single object, ALPHABETICAL keys, nanosecond timestamps, schema_version:1; show/list/ready/update/close = ARRAY, fixed field order, SECOND-precision timestamps, derived counts; show enriches deps as nested issues + revision hash + comments_omitted:true; list/ready emit RAW edge records (MCP's _sanitize_issue_deps strips them). (3) Uninitialized = exit 1 + 'Error: no beads database found' on stderr; exit 3 is the `bd hooks run` contract only — plan's exit-3 assumption corrected. (4) ready EXCLUDES in_progress (verified: after claim+close-blocker, ready=[]). (5) claim emits lease_expires_at (+5min) + heartbeat_at — compat shims needed even though v1 has no leases. (6) dep add prints NOTHING on stdout; note prints '✓ Note added to <id> — <title>'. (7) MCP comment/note/dep-add paths check exit codes only. Developer dispatch bg-1 implementing store+verbs+golden tests; real 664-issue export staged at .scratch/spike/yaah-export.jsonl for host-side latency/import verification.",
+      "created_at": "2026-12-06T08:58:20.000000000Z"
+    },
+    {
+      "id": "dc2c146a-dbe0-5fe7-bcec-bdeed65c91b8",
+      "author": "Gregory Buchenberger",
+      "text": "Spike verification results (host + 2 parallel reviewers bg-3/bg-4). BET 1 PROVEN: real 666-issue yaah export imports clean (666 files); cold full-scan list 30-40ms, ready 20ms → SQLite cache NOT needed for M1 (synthetic bench agreed: ~20ms). BET 3 PROVEN: clean re-run with git identity set — cross-issue worktree merge CLEAN (both edits survive), same-issue merge = genuine content conflict in exactly one .issues file. BET 2: envelope shapes/key-order pinned and matching, but 5 HIGH findings: (store H1) Blockers ignores edge type — parent-child/related falsely block; real-data proof: bleat blocked=297/ready=67 vs live bd blocked=13/ready=353. (cli H1) ready ignores --limit/--sort; NEW compat fact: bd ready defaults to limit 100 + stderr hint 'Showing 100 of N ready issues. Use --limit 0...'. (cli H2) panic on flags-only argv. (cli H3) create --deps blocks: saves before reverse edge, non-atomic; forward deps unchecked. (cli H4) normValue erases timestamp precision; comment emitter emits nano but bd golden is seconds. MEDIUMs: list includes closed by default (bd excludes — verified live), invalid --priority swallowed, claim duplicated in CLI (closed issue claimable, stale lease), no dir fsync, NewID TOCTOU, metadata float64 precision loss, import drops unmodeled fields (due_at/defer_until/spec_id/pinned/gates — M3 migration risk), fields never clearable, external_ref position unpinned, unknown-verb error ordering. Reviewer escalation (critical) = cli H4. Fix round pending owner commit authorization (dispatch worktrees cut from HEAD). Harness defects filed in yaah tracker: yaah-w4vy (capture vs nested git repo + provider_transient misclassification), yaah-vei6 (background completion stop_reason=completed vs seal max_tokens).",
+      "created_at": "2026-12-06T09:11:20.000000000Z"
+    },
+    {
+      "id": "1a340321-4f07-5f69-bb62-bf14f16095e4",
+      "author": "Gregory Buchenberger",
+      "text": "SPIKE COMPLETE — all three bets proven after fix round (proposal:...:6, 14 fixes S1-S5/C1-C9, each with regression tests). FINAL HOST VERIFICATION on fresh 669-issue yaah export: bleat stats == bd stats EXACTLY on every field (total 669, closed 296, open 366, in_progress 7, blocked 13, ready 353); READY set identical (353=353, zero symmetric difference); BLOCKED set identical (13=13, zero diff). Latency at real scale: list 30ms, ready --limit 0 20-30ms cold full scan → SQLite cache DROPPED from M1 (FTS remains a feature decision, not a cache). ready default-limit-100 stderr hint matches bd verbatim. Concurrency: cross-issue worktree merge clean, same-issue genuine 3-way conflict in one file. Build/vet/test/gofmt clean on host. Acceptance met: module builds, golden-compat tests pass (key ORDER + TS_NANO/TS_SEC precision pinned), latency measured, concurrency demonstrated, findings in docs/SPIKE.md. Deferred items filed as bleat-1gk; M1 verb-completion bead filed. Tree is landed-but-UNCOMMITTED pending owner commit authorization. Harness defects filed: yaah-w4vy, yaah-vei6.",
+      "created_at": "2026-12-06T09:23:23.000000000Z"
+    }
+  ]
+}

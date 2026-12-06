@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/goatherdai/billy/internal/store"
+	"github.com/goatherdai/bleat/internal/store"
 )
 
 func wavebStore(t *testing.T) *store.Store {

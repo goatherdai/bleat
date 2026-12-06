@@ -5,10 +5,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/goatherdai/billy/internal/store"
+	"github.com/goatherdai/bleat/internal/store"
 )
 
-// lossyLine carries bd fields billy does not model plus a metadata integer too
+// lossyLine carries bd fields bleat does not model plus a metadata integer too
 // big for float64; all must round-trip losslessly.
 const lossyLine = `{"_type":"issue","id":"spike-x","title":"X","status":"open","priority":2,"issue_type":"task","created_at":"2026-12-06T08:00:00Z","created_by":"greg","updated_at":"2026-12-06T08:10:00Z","due_at":"2026-12-20T00:00:00Z","defer_until":"2026-12-10T00:00:00Z","spec_id":"SPEC-9","pinned":true,"gates":["g1","g2"],"metadata":{"big":123456789012345678901234567890}}`
 

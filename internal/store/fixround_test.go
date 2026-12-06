@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/goatherdai/billy/internal/store"
+	"github.com/goatherdai/bleat/internal/store"
 )
 
 // TestBlockersOnlyForBlocksEdges pins S1: only `blocks` edges gate readiness.

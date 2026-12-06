@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/goatherdai/billy/internal/store"
+	"github.com/goatherdai/bleat/internal/store"
 )
 
 // wavebIndex builds a fixture set: titles, one description-only mention, a

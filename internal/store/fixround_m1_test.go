@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/goatherdai/billy/internal/store"
+	"github.com/goatherdai/bleat/internal/store"
 )
 
 // schema_version is a legal memory key now that memories render as an ARRAY

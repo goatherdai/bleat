@@ -1,0 +1,30 @@
+{
+  "id": "bleat-e73.1",
+  "title": "Trial bd no-db JSONL-only mode in a scratch clone (git-tracked issues validation)",
+  "description": "Cheap parallel validation while bleat is designed/built (owner decision 2026-12-06). In a SCRATCH CLONE of yaah (never the live repo): set no-db: true in .beads/config.yaml, un-ignore .beads/issues.jsonl, import the full export, git-track the file, and exercise the normal workflow (create/claim/close from two worktrees). Measure: merge-conflict frequency on the single hot file, write latency vs Dolt's ~1s, and whether beads-mcp, hooks, and bd github still function in no-db mode. Expected outcome: validates git-tracked issues as a workflow and demonstrates the single-file merge hotspot that motivates bleat's file-per-issue layout. Do NOT flip the live yaah repo's config without explicit owner approval.\n\nMigrated from yaah tracker task yaah-dwx5 (child of yaah-zon9).\n",
+  "acceptance_criteria": "Trial run in a scratch clone only; findings (merge behavior, latency, MCP/hooks/github compatibility in no-db mode) recorded as a comment on the bleat epic; live yaah repo config untouched.",
+  "status": "closed",
+  "priority": 2,
+  "issue_type": "task",
+  "created_at": "2026-12-06T08:46:04.000000000Z",
+  "created_by": "greg",
+  "updated_at": "2026-12-06T08:55:17.000000000Z",
+  "closed_at": "2026-12-06T08:55:17.000000000Z",
+  "close_reason": "Trial complete with decisive finding: no-db is a DEAD KNOB in bd 1.3.1 — config confirms no-db:true yet both existing and fresh stores still create embedded Dolt and writes bypass issues.jsonl (verified by write test). Owner's jsonl-only intent met via fallback: export.auto + export.git-add keep the tracked JSONL fresh. Pure file-per-issue storage is what bleat itself must build (spike filed). Details in comments and memory.",
+  "dependencies": [
+    {
+      "created_at": "2026-12-06T08:46:04.000000000Z",
+      "created_by": "greg",
+      "depends_on_id": "bleat-e73",
+      "type": "parent"
+    }
+  ],
+  "comments": [
+    {
+      "id": "3c5b830d-5141-59d2-b16b-61729584a634",
+      "author": "Gregory Buchenberger",
+      "text": "Partial result ahead of the formal trial: bd 1.3.1 no-db mode is a dead knob (fresh init with no-db: true still creates embedded Dolt; writes bypass the JSONL). The yaah scratch-clone trial can still measure the single-file merge hotspot using export.auto+git-add tracked-JSONL mode, but 'bd no-db as stopgap' is off the table.",
+      "created_at": "2026-12-06T08:48:32.000000000Z"
+    }
+  ]
+}

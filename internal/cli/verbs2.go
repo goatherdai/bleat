@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/goatherdai/billy/internal/store"
+	"github.com/goatherdai/bleat/internal/store"
 )
 
 // filterFrom builds a query filter from the list/ready flag vocabulary.
@@ -186,13 +186,13 @@ func (e *Env) renderStateChange(ids []string) int {
 
 func (e *Env) cmdDep(f *flags, operands []string) int {
 	if len(operands) < 2 {
-		return e.usagef("usage: billy dep add|remove|list <id> [<other-id>]")
+		return e.usagef("usage: bleat dep add|remove|list <id> [<other-id>]")
 	}
 	sub, id := operands[0], operands[1]
 	switch sub {
 	case "add":
 		if len(operands) < 3 {
-			return e.usagef("usage: billy dep add <id> <depends-on-id>")
+			return e.usagef("usage: bleat dep add <id> <depends-on-id>")
 		}
 		iss, ok := e.load(id)
 		if !ok {
@@ -226,7 +226,7 @@ func (e *Env) cmdDep(f *flags, operands []string) int {
 		return 0
 	case "remove":
 		if len(operands) < 3 {
-			return e.usagef("usage: billy dep remove <id> <depends-on-id>")
+			return e.usagef("usage: bleat dep remove <id> <depends-on-id>")
 		}
 		iss, ok := e.load(id)
 		if !ok {

@@ -7,11 +7,11 @@ import (
 	"os"
 	"strconv"
 
-	"github.com/goatherdai/billy/internal/store"
+	"github.com/goatherdai/bleat/internal/store"
 )
 
-// Version is billy's own version string.
-const Version = "billy version 0.1.0"
+// Version is bleat's own version string.
+const Version = "bleat version 0.1.0"
 
 // Env is the process environment a command runs against.
 type Env struct {
@@ -146,7 +146,7 @@ var commands = map[string]command{
 }
 
 func (e *Env) usage() {
-	fmt.Fprintln(e.Stderr, "billy — a git-native issue tracker")
+	fmt.Fprintln(e.Stderr, "bleat — a git-native issue tracker")
 	fmt.Fprintln(e.Stderr, "")
 	fmt.Fprintln(e.Stderr, "  init --prefix=<p>                    create .issues/")
 	fmt.Fprintln(e.Stderr, "  create <title> [flags]               new issue")
@@ -166,8 +166,8 @@ func (e *Env) usage() {
 
 // notInitialized is the not-initialized contract: exit 3, this stderr.
 func (e *Env) notInitialized() int {
-	fmt.Fprintln(e.Stderr, "Error: no billy store found")
-	fmt.Fprintln(e.Stderr, "Hint: run 'billy init' to create .issues/, or set BILLY_DIR to point at it")
+	fmt.Fprintln(e.Stderr, "Error: no bleat store found")
+	fmt.Fprintln(e.Stderr, "Hint: run 'bleat init' to create .issues/, or set BLEAT_DIR to point at it")
 	return 3
 }
 
@@ -231,7 +231,7 @@ func (e *Env) cmdWhere() int {
 		e.printJSON(store.WhereJSON(st.Dir, cfg.Prefix, len(issues)))
 		return 0
 	}
-	fmt.Fprintf(e.Stdout, "billy store: %s (prefix: %s, %d issue(s))\n", st.Dir, cfg.Prefix, len(issues))
+	fmt.Fprintf(e.Stdout, "bleat store: %s (prefix: %s, %d issue(s))\n", st.Dir, cfg.Prefix, len(issues))
 	return 0
 }
 

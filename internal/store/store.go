@@ -19,7 +19,7 @@ const DirName = ".issues"
 const ConfigName = "config.json"
 
 // ErrNotInitialized means no .issues directory was found.
-var ErrNotInitialized = errors.New("no billy store found")
+var ErrNotInitialized = errors.New("no bleat store found")
 
 // ErrNotFound means the requested issue has no file.
 var ErrNotFound = errors.New("issue not found")
@@ -45,13 +45,13 @@ func isDir(path string) bool {
 	return err == nil && fi.IsDir()
 }
 
-// Discover resolves the database directory: BILLY_DIR names the .issues
+// Discover resolves the database directory: BLEAT_DIR names the .issues
 // directory directly, otherwise walk up from start looking for .issues.
 func Discover(start string) (*Store, error) {
 	if start == "" {
 		start = "."
 	}
-	for _, name := range []string{"BILLY_DIR"} {
+	for _, name := range []string{"BLEAT_DIR"} {
 		v := strings.TrimSpace(os.Getenv(name))
 		if v == "" {
 			continue
@@ -81,9 +81,9 @@ func Discover(start string) (*Store, error) {
 	}
 }
 
-// DefaultDir is where `billy init` creates the database for a working dir.
+// DefaultDir is where `bleat init` creates the database for a working dir.
 func DefaultDir(start string) string {
-	for _, name := range []string{"BILLY_DIR"} {
+	for _, name := range []string{"BLEAT_DIR"} {
 		if v := strings.TrimSpace(os.Getenv(name)); v != "" {
 			abs, err := filepath.Abs(v)
 			if err == nil {
@@ -139,7 +139,7 @@ func Init(dir, prefix string) (*Store, error) { return InitWith(dir, prefix, fal
 func InitWith(dir, prefix string, trackMemories bool) (*Store, error) {
 	explicitPrefix := prefix != ""
 	if prefix == "" {
-		prefix = "billy"
+		prefix = "bleat"
 	}
 	s := &Store{Dir: dir}
 	existing, exists, err := s.readConfigIfExists()
@@ -243,7 +243,7 @@ func (s *Store) Config() (Config, error) {
 	b, err := os.ReadFile(filepath.Join(s.Dir, ConfigName))
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
-			return Config{Prefix: "billy"}, nil
+			return Config{Prefix: "bleat"}, nil
 		}
 		return Config{}, err
 	}
@@ -252,7 +252,7 @@ func (s *Store) Config() (Config, error) {
 		return Config{}, err
 	}
 	if c.Prefix == "" {
-		c.Prefix = "billy"
+		c.Prefix = "bleat"
 	}
 	return c, nil
 }

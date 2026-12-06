@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/goatherdai/billy/internal/store"
+	"github.com/goatherdai/bleat/internal/store"
 )
 
 // bdAll is a bd-shaped `--all` export exercising every dep type, comments,

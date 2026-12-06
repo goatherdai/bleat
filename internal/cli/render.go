@@ -3,7 +3,7 @@ package cli
 import (
 	"fmt"
 
-	"github.com/goatherdai/billy/internal/store"
+	"github.com/goatherdai/bleat/internal/store"
 )
 
 // printf writes to the command's stdout.

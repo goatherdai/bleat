@@ -1,17 +1,17 @@
 ---
 name: git-native-issue-tracker
-description: Design for a standalone git-tracked issue tracker with its own billy-native CLI/API (docs/API.md), one-way GitHub push sync, and a one-time bd import bridge. Coexists with beads; no interop goal.
+description: Design for a standalone git-tracked issue tracker with its own bleat-native CLI/API (docs/API.md), one-way GitHub push sync, and a one-time bd import bridge. Coexists with beads; no interop goal.
 status: draft
 ---
 
-# billy — git-native issue tracker (design plan)
+# bleat — git-native issue tracker (design plan)
 
 Owner decisions (2026-12-06): **standalone tool only** — a distinct product with its
-OWN billy-native command/API surface (the contract is `docs/API.md`); interoperability
-and integration with beads are explicit NON-GOALS. billy **coexists** with beads; a
-one-time `billy import` of bd's JSONL is a migration bridge (input-only), never an
-ongoing interchange format. **GitHub sync = one-way push first.** Working name `billy`
-(goat theme, short); repo `goatherdai/billy`.
+OWN bleat-native command/API surface (the contract is `docs/API.md`); interoperability
+and integration with beads are explicit NON-GOALS. bleat **coexists** with beads; a
+one-time `bleat import` of bd's JSONL is a migration bridge (input-only), never an
+ongoing interchange format. **GitHub sync = one-way push first.** Working name `bleat`
+(goat theme, short); repo `goatherdai/bleat`.
 
 ## Motivation (evidence from the 2026-12-06 audit)
 
@@ -30,7 +30,7 @@ ongoing interchange format. **GitHub sync = one-way push first.** Working name `
 ## Goals / non-goals
 
 Goals: issues are git-tracked files that ride with checkouts/PRs/worktrees; no server,
-no Dolt, no DoltHub; a billy-native CLI with one deterministic `--json` schema everywhere
+no Dolt, no DoltHub; a bleat-native CLI with one deterministic `--json` schema everywhere
 (`docs/API.md`); one-way GitHub push sync; lossless one-time migration preserving IDs.
 Non-goals (v1): bd/beads interoperability or envelope compatibility (the bd surface was
 deliberately removed); bidirectional GitHub merge; daemons/HTTP serve; multi-repo
@@ -73,35 +73,35 @@ hydration; leases/heartbeats; wisps/ephemeral issues; Jira/Linear/etc.; editing 
   optional `--if-digest` CAS. Cross-machine races = git non-fast-forward → pull/rebase/
   retry; file-per-issue makes this trivial.
 
-## CLI / API surface (billy-native)
+## CLI / API surface (bleat-native)
 
-The authoritative contract is **`docs/API.md`** (billy API v1). In summary: ONE issue
+The authoritative contract is **`docs/API.md`** (bleat API v1). In summary: ONE issue
 schema emitted identically by every verb that returns issues (alphabetical keys,
 9-digit RFC3339 UTC timestamps, real booleans/numbers, always-present derived fields
 `is_blocked`/`blocked_by`/`dependency_count`/`dependent_count`/`comment_count`/`revision`);
 `dependencies` is ONE stored-edge form everywhere; the only view omission is that
 list-shaped verbs omit the `comments` array. Global flags: `--json`, `--actor`,
-`--dir` (init), `BILLY_DIR` env. Exit codes: 0 success, 1 general error, 2 usage/flag
-error, 3 not initialized (`Error: no billy store found` + hint). Verbs: `init`, `create`,
+`--dir` (init), `BLEAT_DIR` env. Exit codes: 0 success, 1 general error, 2 usage/flag
+error, 3 not initialized (`Error: no bleat store found` + hint). Verbs: `init`, `create`,
 `show`, `list`, `ready`, `blocked`, `update` (incl. `--claim`), `close`, `reopen`,
 `dep add|remove|list`, `comment`, `comments`, `note`, `stats`, `search`, `remember`,
 `recall`, `memories`, `forget`, `prime`, `doctor`, `where`, `import`, `export`, `version`.
 `prime` emits the git-native workflow block. No interactive `edit` verb.
 
-billy's own query defaults (not bd mirroring): `ready` defaults to **100** rows with a
+bleat's own query defaults (not bd mirroring): `ready` defaults to **100** rows with a
 stderr hint when truncated (`--limit 0` lifts it); `list` has **no** default cap;
 `search` defaults to **50** rows with silent truncation, matching TITLE and ID only and
 including closed issues.
 
 ## GitHub sync — phase 1 (one-way push)
 
-- Repo is source of truth; GitHub is a mirror. `billy github push [--dry-run]`.
+- Repo is source of truth; GitHub is a mirror. `bleat github push [--dry-run]`.
 - Per-issue sync state: `external_ref` (canonical URL) + last-pushed content hash
   (stored in the issue's `metadata.sync` block so it rides git).
 - Mapping: title/description(+design+acceptance composed body), state, labels
   (minus normalized-away state labels), assignee; parent-child → GitHub sub-issues;
   blocks → "Blocked by #N" body lines; comments pushed with an embedded
-  `<!-- billy:<comment-id> -->` marker for idempotence/dedup.
+  `<!-- bleat:<comment-id> -->` marker for idempotence/dedup.
 - `--dry-run` must compute its report with the SAME predicate the push applies
   (repo honesty standard: preview-vs-apply parity).
 - Rate-limit aware batching; no webhooks in v1. Phase 2 (pull + 3-way merge against
@@ -113,9 +113,9 @@ including closed issues.
    metadata, due/defer, spec_id, gates absent — do not migrate from the stale file).
 2. Transform to file-per-issue; normalize dep-type and label vocabularies; drop
    precomputed counts; keep IDs verbatim (PRs/branches/commits reference them).
-3. `billy doctor` + round-trip diff against the export; dry-run in a scratch clone.
+3. `bleat doctor` + round-trip diff against the export; dry-run in a scratch clone.
 4. Keep `.beads/` read-only in-tree until trust established; cutover = config flip
-   (`BEADS_PATH` → billy) + skills/AGENTS.md wording update, one PR.
+   (`BEADS_PATH` → bleat) + skills/AGENTS.md wording update, one PR.
 
 ## Parallel trial: bd no-db mode (cheap validation, NOT on the live repo)
 
@@ -128,15 +128,15 @@ including closed issues.
 
 ## Milestones
 
-- M0: this plan; create `goatherdai/billy` repo skeleton (Go, MIT OR Apache-2.0,
+- M0: this plan; create `goatherdai/bleat` repo skeleton (Go, MIT OR Apache-2.0,
   stdlib-only deps + modernc.org/sqlite).
 - M1: store + core verbs + tests (create/show/list/ready/update/close/dep/comment).
 - M2: CLI contract complete — every `docs/API.md` row pinned by `internal/cli`
-  contract tests, plus the agent skill gate (a yaah session drives billy via its own
+  contract tests, plus the agent skill gate (a yaah session drives bleat via its own
   commands). Memories decision finalized.
 - M3: migration tool + dry-run on the real 664-issue export.
 - M4: `github push` + `--dry-run` parity.
-- M5: OPTIONAL coexistence — billy ships alongside beads; adopting it is a per-repo
+- M5: OPTIONAL coexistence — bleat ships alongside beads; adopting it is a per-repo
   choice, not a forced replacement (config/flip in a cutover PR only if a repo opts in).
 
 ## Risks

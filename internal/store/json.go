@@ -240,7 +240,7 @@ func StoredBytes(i *Issue) []byte {
 	return []byte(renderObject(storedKV(i, false, true), true, 0) + "\n")
 }
 
-// ExportBytes is the JSONL representation used by `billy export`.
+// ExportBytes is the JSONL representation used by `bleat export`.
 func ExportBytes(i *Issue) []byte {
 	return []byte(renderObject(storedKV(i, true, false), false, 0))
 }

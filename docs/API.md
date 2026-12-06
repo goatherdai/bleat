@@ -1,11 +1,11 @@
-# billy API v1 (billy 0.1.0)
+# bleat API v1 (bleat 0.1.0)
 
-Billy is a distinct product. This is its OWN contract — it does not imitate
+Bleat is a distinct product. This is its OWN contract — it does not imitate
 bd, and no bd envelope quirks survive here. Command names that coincide with
 bd's (create, show, list, close, ...) are generic tracker vocabulary, not
 compatibility. Interoperability and integration with beads are explicitly
 NON-GOALS. The bd JSONL format appears ONLY as one-time migration input
-(`billy import`), never as an output shape or an ongoing interchange format.
+(`bleat import`), never as an output shape or an ongoing interchange format.
 
 ## Principles
 
@@ -53,7 +53,7 @@ it. Documented here, pinned by tests.
 ## Verbs and output shapes
 
 Global flags: `--json`, `--actor=<name>` (default $USER), `--dir=<path>`
-(init ONLY — rejected elsewhere, exit 2), `BILLY_DIR` env (names the .issues
+(init ONLY — rejected elsewhere, exit 2), `BLEAT_DIR` env (names the .issues
 dir). Standard `--flag=value` and `--flag value` forms; `--` ends flag parsing.
 `--limit` everywhere: non-numeric or negative → exit 2; `0` = unlimited;
 defaults: ready 100 (stderr hint when truncated), search 50 (silent), list
@@ -82,15 +82,15 @@ none. NO bd no-op globals.
 | `recall <key>` | `{"found":bool,"key","value"}` (exit 0 when not found) |
 | `memories [keyword]` | array of `{"key","value","created_at","updated_at"}` (array, NOT a flat map — no reserved-key collisions possible) |
 | `forget <key>` | `{"deleted":bool,"key"}` (real boolean) |
-| `prime` | text: git-native workflow block (billy wording only) |
+| `prime` | text: git-native workflow block (bleat wording only) |
 | `doctor` | `{"healthy":bool,"checks":[{"name","status":"ok"\|"warn"\|"fail","details"}]}`; exit 1 only on fail |
 | `where` | `{"path","prefix","issue_count"}` |
-| `import <file.jsonl> [--dry-run]` | `{"imported":N,"skipped":N}` — path REQUIRED (no silent stdin); accepts bd export (migration) and billy export. `--dry-run` parses/validates/normalizes in memory and writes NOTHING, returning `{"dry_run":true,"existing_ids":N,"normalization":{"blocked_by":N,"parent_child":N,"relates_to":N},"skipped":N,"unknown_fields":{"<key>":count},"would_import":N}` (alphabetical). `existing_ids` = input ids already present; those issues are OVERWRITTEN by a real import (same id = replace, no merge). `unknown_fields` counts preserved-Extra key occurrences across input issues. Works on an initialized store; uninitialized tree exits 3 |
-| `export [file]` | billy JSONL to the positional path (or `--output`, else stdout): stored fields + preserved unknowns only, no derived |
-| `version` | text: `billy version 0.1.0` |
+| `import <file.jsonl> [--dry-run]` | `{"imported":N,"skipped":N}` — path REQUIRED (no silent stdin); accepts bd export (migration) and bleat export. `--dry-run` parses/validates/normalizes in memory and writes NOTHING, returning `{"dry_run":true,"existing_ids":N,"normalization":{"blocked_by":N,"parent_child":N,"relates_to":N},"skipped":N,"unknown_fields":{"<key>":count},"would_import":N}` (alphabetical). `existing_ids` = input ids already present; those issues are OVERWRITTEN by a real import (same id = replace, no merge). `unknown_fields` counts preserved-Extra key occurrences across input issues. Works on an initialized store; uninitialized tree exits 3 |
+| `export [file]` | bleat JSONL to the positional path (or `--output`, else stdout): stored fields + preserved unknowns only, no derived |
+| `version` | text: `bleat version 0.1.0` |
 
-Not initialized: exit 3, stderr `Error: no billy store found` + hint
-(`billy init`, `BILLY_DIR`). Unknown verb/flags: exit 2.
+Not initialized: exit 3, stderr `Error: no bleat store found` + hint
+(`bleat init`, `BLEAT_DIR`). Unknown verb/flags: exit 2.
 
 ## Storage (unchanged from DESIGN.md)
 
@@ -101,9 +101,9 @@ base36 IDs with O_EXCL reservation; no cache (full scan 20–30ms at 669 issues)
 
 ## Migration
 
-`billy import` reads bd's JSONL export losslessly as a ONE-TIME MIGRATION
+`bleat import` reads bd's JSONL export losslessly as a ONE-TIME MIGRATION
 bridge (not interoperability): known fields mapped, derived/precomputed
 fields AND bd's `_type` export-framing marker dropped, unknown fields
 preserved verbatim (`due_at`, `defer_until`, `spec_id`, `pinned`, gates, …),
-IDs kept. After migration, billy's own export format is the only interchange
+IDs kept. After migration, bleat's own export format is the only interchange
 format. This is the ONLY place bd's format appears, and it is input-only.

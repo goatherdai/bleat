@@ -57,7 +57,7 @@ func limitJoin(items []string, n int) string {
 // a census of preserved unmodeled fields. It reads RAW files, so the
 // normalisation Load applies (which would collapse duplicate edges) never hides
 // a defect. bd's `doctor` is unsupported in embedded mode; this shape is
-// billy-defined.
+// bleat-defined.
 func (s *Store) Doctor() (*DoctorReport, error) {
 	rep := &DoctorReport{}
 	cfg, cfgErr := s.Config()

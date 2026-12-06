@@ -34,7 +34,7 @@ var valueFlags = map[string]bool{
 	"dir": true, "estimate": true,
 }
 
-// knownFlags is every flag name billy accepts (canonical). Anything else exits 2.
+// knownFlags is every flag name bleat accepts (canonical). Anything else exits 2.
 var knownFlags = map[string]bool{
 	"json": true, "actor": true, "help": true, "h": true, "version": true,
 	"prefix": true, "dir": true, "track-memories": true, "track_memories": true,
