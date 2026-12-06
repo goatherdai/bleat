@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -42,17 +43,22 @@ type fakeGH struct {
 	nextNum  int
 
 	// knobs
-	rejectAssignee      bool // 422 while an assignee is present
-	rateLimitWrite      bool // 429 (Retry-After: 0) on the next mutating request
-	failCommentCount    int  // number of upcoming comment POSTs to fail (500)
-	failClosePatchCount int  // number of upcoming state=closed PATCHes to fail (500)
+	rejectAssignee      bool   // 422 (assignee validation) while an assignee is present
+	rejectUnrelated422  bool   // 422 about something other than the assignee
+	subIssue422Msg      string // sub-issues POST replies 422 with this message
+	rateLimitWrite      bool   // 429 (Retry-After: 0) on the next mutating request
+	failCommentCount    int    // number of upcoming comment POSTs to fail (500)
+	failCommentFetch    int    // number of upcoming comment GETs to fail (500)
+	failClosePatchCount int    // number of upcoming state=closed PATCHes to fail (500)
 
 	// observations
-	mutating  int
-	requests  []string
-	patches   map[int]int // number -> PATCH call count
-	subIssues int
-	server    *httptest.Server
+	mutating     int
+	commentGets  int // GET .../comments calls
+	commentPosts int // successful POST .../comments calls
+	requests     []string
+	patches      map[int]int // number -> PATCH call count
+	subIssues    int
+	server       *httptest.Server
 }
 
 type ghReqBody struct {
@@ -74,9 +80,7 @@ func newFakeGH(t *testing.T) *fakeGH {
 	}
 	f.server = httptest.NewServer(http.HandlerFunc(f.handle))
 	t.Cleanup(f.server.Close)
-	old := GitHubAPIBase
-	GitHubAPIBase = f.server.URL
-	t.Cleanup(func() { GitHubAPIBase = old })
+	t.Setenv("BLEAT_GITHUB_API_BASE", f.server.URL)
 	t.Setenv("GITHUB_TOKEN", "test-token")
 	return f
 }
@@ -164,8 +168,12 @@ func (f *fakeGH) handle(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, out)
 
 	case len(parts) == 4 && parts[3] == "issues" && r.Method == http.MethodPost:
+		if f.rejectUnrelated422 && len(body.Assignees) > 0 {
+			writeJSON(w, http.StatusUnprocessableEntity, validationErr("title"))
+			return
+		}
 		if f.rejectAssignee && len(body.Assignees) > 0 {
-			writeJSON(w, http.StatusUnprocessableEntity, map[string]string{"message": "Validation Failed"})
+			writeJSON(w, http.StatusUnprocessableEntity, validationErr("assignees"))
 			return
 		}
 		f.nextID++
@@ -185,8 +193,12 @@ func (f *fakeGH) handle(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, http.StatusNotFound, map[string]string{"message": "Not Found"})
 			return
 		}
+		if f.rejectUnrelated422 && len(body.Assignees) > 0 {
+			writeJSON(w, http.StatusUnprocessableEntity, validationErr("title"))
+			return
+		}
 		if f.rejectAssignee && len(body.Assignees) > 0 {
-			writeJSON(w, http.StatusUnprocessableEntity, map[string]string{"message": "Validation Failed"})
+			writeJSON(w, http.StatusUnprocessableEntity, validationErr("assignees"))
 			return
 		}
 		if body.State == "closed" && f.failClosePatchCount > 0 {
@@ -207,6 +219,12 @@ func (f *fakeGH) handle(w http.ResponseWriter, r *http.Request) {
 	case len(parts) == 6 && parts[5] == "comments":
 		num := atoi(parts[4])
 		if r.Method == http.MethodGet {
+			f.commentGets++
+			if f.failCommentFetch > 0 {
+				f.failCommentFetch--
+				writeJSON(w, http.StatusInternalServerError, map[string]string{"message": "boom"})
+				return
+			}
 			out := make([]map[string]any, 0, len(f.comments[num]))
 			for i, cb := range f.comments[num] {
 				out = append(out, map[string]any{"id": i + 1, "body": cb})
@@ -220,9 +238,14 @@ func (f *fakeGH) handle(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		f.comments[num] = append(f.comments[num], body.Body)
+		f.commentPosts++
 		writeJSON(w, http.StatusCreated, map[string]any{"id": len(f.comments[num]), "body": body.Body})
 
 	case len(parts) == 6 && parts[5] == "sub_issues" && r.Method == http.MethodPost:
+		if f.subIssue422Msg != "" {
+			writeJSON(w, http.StatusUnprocessableEntity, map[string]string{"message": f.subIssue422Msg})
+			return
+		}
 		f.subIssues++
 		writeJSON(w, http.StatusCreated, map[string]any{"ok": true})
 
@@ -234,6 +257,15 @@ func (f *fakeGH) handle(w http.ResponseWriter, r *http.Request) {
 func atoi(s string) int {
 	n, _ := strconv.Atoi(s)
 	return n
+}
+
+// validationErr is a GitHub-shaped 422 body naming one invalid field, so tests
+// can distinguish an assignee rejection from an unrelated validation failure.
+func validationErr(field string) map[string]any {
+	return map[string]any{
+		"message": "Validation Failed",
+		"errors":  []map[string]string{{"resource": "Issue", "field": field, "code": "invalid"}},
+	}
 }
 
 // --- test helpers ----------------------------------------------------------
@@ -276,7 +308,7 @@ func driveGH(t *testing.T, e *Env, args ...string) int {
 	return e.cmdGithub(f, f.positional)
 }
 
-func decodeJSON(t *testing.T, s string) map[string]any {
+func decodeEnvelope(t *testing.T, s string) map[string]any {
 	t.Helper()
 	var m map[string]any
 	if err := json.Unmarshal([]byte(s), &m); err != nil {
@@ -300,7 +332,7 @@ func TestGithubCreatePushesAndSavesSync(t *testing.T) {
 	if code := driveGH(t, e, "push", "--repo", "acme/widget", "--json"); code != 0 {
 		t.Fatalf("push exit=%d stderr=%s", code, e.Stderr.(*bytes.Buffer).String())
 	}
-	rep := decodeJSON(t, strings.TrimSpace(e.Stdout.(*bytes.Buffer).String()))
+	rep := decodeEnvelope(t, strings.TrimSpace(e.Stdout.(*bytes.Buffer).String()))
 	if rep["created"] != float64(1) || rep["updated"] != float64(0) || rep["skipped"] != float64(0) {
 		t.Fatalf("report counts = %v", rep)
 	}
@@ -351,7 +383,7 @@ func TestGithubSkipOnHashMatch(t *testing.T) {
 	if code := driveGH(t, e, "push", "--repo", "acme/widget", "--json"); code != 0 {
 		t.Fatalf("second push exit=%d stderr=%s", code, e.Stderr.(*bytes.Buffer).String())
 	}
-	rep := decodeJSON(t, strings.TrimSpace(e.Stdout.(*bytes.Buffer).String()))
+	rep := decodeEnvelope(t, strings.TrimSpace(e.Stdout.(*bytes.Buffer).String()))
 	if rep["created"] != float64(0) || rep["updated"] != float64(0) || rep["skipped"] != float64(1) {
 		t.Fatalf("second-push counts = %v", rep)
 	}
@@ -377,7 +409,7 @@ func TestGithubUpdateOnHashChange(t *testing.T) {
 	if code := driveGH(t, e, "push", "--repo", "acme/widget", "--json"); code != 0 {
 		t.Fatalf("second push exit=%d stderr=%s", code, e.Stderr.(*bytes.Buffer).String())
 	}
-	rep := decodeJSON(t, strings.TrimSpace(e.Stdout.(*bytes.Buffer).String()))
+	rep := decodeEnvelope(t, strings.TrimSpace(e.Stdout.(*bytes.Buffer).String()))
 	if rep["updated"] != float64(1) || rep["created"] != float64(0) {
 		t.Fatalf("update counts = %v", rep)
 	}
@@ -409,7 +441,7 @@ func TestGithubDryRunWritesNothing(t *testing.T) {
 	if changed := dirChanged(t, filepath.Join(dir, ".issues"), snap); changed != "" {
 		t.Fatalf("dry-run changed %s", changed)
 	}
-	rep := decodeJSON(t, strings.TrimSpace(e.Stdout.(*bytes.Buffer).String()))
+	rep := decodeEnvelope(t, strings.TrimSpace(e.Stdout.(*bytes.Buffer).String()))
 	if rep["dry_run"] != true || rep["would_create"] != float64(2) {
 		t.Fatalf("dry-run census = %v", rep)
 	}
@@ -420,22 +452,24 @@ func TestGithubDryRunWritesNothing(t *testing.T) {
 func TestGithubDryRunApplyParity(t *testing.T) {
 	newFakeGH(t)
 	e, st, _ := ghEnv(t)
-	seedGH(t, st, "bt-a", "A", nil)
+	seedGH(t, st, "bt-a", "A", func(i *store.Issue) {
+		i.Comments = []store.Comment{{ID: "bt-c1", Text: "note", Author: "tester", CreatedAt: store.NewT(time.Now())}}
+	})
 	seedGH(t, st, "bt-b", "B", nil)
 	seedGH(t, st, "bt-c", "C", nil)
 
 	if code := driveGH(t, e, "push", "--repo", "acme/widget", "--dry-run", "--json"); code != 0 {
 		t.Fatalf("dry-run exit=%d", code)
 	}
-	census := decodeJSON(t, strings.TrimSpace(e.Stdout.(*bytes.Buffer).String()))
+	census := decodeEnvelope(t, strings.TrimSpace(e.Stdout.(*bytes.Buffer).String()))
 
 	e.Stdout.(*bytes.Buffer).Reset()
 	if code := driveGH(t, e, "push", "--repo", "acme/widget", "--json"); code != 0 {
 		t.Fatalf("apply exit=%d stderr=%s", code, e.Stderr.(*bytes.Buffer).String())
 	}
-	rep := decodeJSON(t, strings.TrimSpace(e.Stdout.(*bytes.Buffer).String()))
+	rep := decodeEnvelope(t, strings.TrimSpace(e.Stdout.(*bytes.Buffer).String()))
 
-	for _, pair := range [][2]string{{"would_create", "created"}, {"would_update", "updated"}, {"would_skip", "skipped"}} {
+	for _, pair := range [][2]string{{"would_create", "created"}, {"would_update", "updated"}, {"would_skip", "skipped"}, {"would_comment", "comments_created"}} {
 		if census[pair[0]] != rep[pair[1]] {
 			t.Fatalf("parity drift: %s=%v vs %s=%v", pair[0], census[pair[0]], pair[1], rep[pair[1]])
 		}
@@ -473,7 +507,7 @@ func TestGithubCommentMarkerDedup(t *testing.T) {
 	if code := driveGH(t, e, "push", "--repo", "acme/widget", "--json"); code != 0 {
 		t.Fatalf("push exit=%d stderr=%s", code, e.Stderr.(*bytes.Buffer).String())
 	}
-	rep := decodeJSON(t, strings.TrimSpace(e.Stdout.(*bytes.Buffer).String()))
+	rep := decodeEnvelope(t, strings.TrimSpace(e.Stdout.(*bytes.Buffer).String()))
 	if rep["comments_created"] != float64(1) {
 		t.Fatalf("comments_created = %v (want 1: only c2)", rep["comments_created"])
 	}
@@ -518,7 +552,7 @@ func TestGithubMatchByMarkerNoExternalRef(t *testing.T) {
 	if code := driveGH(t, e, "push", "--repo", "acme/widget", "--json"); code != 0 {
 		t.Fatalf("push exit=%d", code)
 	}
-	rep := decodeJSON(t, strings.TrimSpace(e.Stdout.(*bytes.Buffer).String()))
+	rep := decodeEnvelope(t, strings.TrimSpace(e.Stdout.(*bytes.Buffer).String()))
 	if rep["updated"] != float64(1) || rep["created"] != float64(0) {
 		t.Fatalf("counts = %v (marker match should update, not create)", rep)
 	}
@@ -538,7 +572,7 @@ func TestGithubAssigneeRejectedIsWarning(t *testing.T) {
 	if code := driveGH(t, e, "push", "--repo", "acme/widget", "--json"); code != 0 {
 		t.Fatalf("push exit=%d stderr=%s", code, e.Stderr.(*bytes.Buffer).String())
 	}
-	rep := decodeJSON(t, strings.TrimSpace(e.Stdout.(*bytes.Buffer).String()))
+	rep := decodeEnvelope(t, strings.TrimSpace(e.Stdout.(*bytes.Buffer).String()))
 	if rep["created"] != float64(1) {
 		t.Fatalf("created = %v", rep["created"])
 	}
@@ -642,11 +676,8 @@ func TestGithubClientRateLimitRetry(t *testing.T) {
 		writeJSON(w, http.StatusCreated, map[string]any{"number": 1, "id": 11, "html_url": "https://github.com/acme/widget/issues/1"})
 	}))
 	defer srv.Close()
-	old := GitHubAPIBase
-	GitHubAPIBase = srv.URL
-	defer func() { GitHubAPIBase = old }()
 
-	c := newGHClient("tok")
+	c := newGHClient("tok", srv.URL)
 	var slept time.Duration
 	c.sleep = func(d time.Duration) { slept = d }
 	iss, err := c.createIssue(t.Context(), "acme/widget", ghPayload{Title: "x"})
@@ -676,19 +707,84 @@ func TestGithubUsageErrors(t *testing.T) {
 	}
 }
 
-// TestGithubAPIRowPinned pins the docs/API.md row for the new verb.
+// TestGithubAPIRowPinned pins the docs/API.md row for the new verb, including
+// the envelope literals (repo_source + comments) so the doc cannot drift from
+// what the command emits.
 func TestGithubAPIRowPinned(t *testing.T) {
 	b, err := os.ReadFile(filepath.Join("..", "..", "docs", "API.md"))
 	if err != nil {
 		t.Fatalf("read API.md: %v", err)
 	}
 	doc := string(b)
-	if !strings.Contains(doc, "github push") {
-		t.Fatalf("API.md missing github push row")
+	for _, want := range []string{"github push", "--dry-run", "--repo", `"repo_source"`, `"comments"`, "no --repo given"} {
+		if !strings.Contains(doc, want) {
+			t.Fatalf("API.md github push row missing %q", want)
+		}
 	}
-	if !strings.Contains(doc, "--dry-run") || !strings.Contains(doc, "--repo") {
-		t.Fatalf("API.md github push row missing --dry-run/--repo")
+}
+
+// TestGithubEnvelopeKeysDocumented verifies every key the dry-run/apply
+// envelopes actually emit is named in the API.md github push row.
+func TestGithubEnvelopeKeysDocumented(t *testing.T) {
+	newFakeGH(t)
+	e, st, _ := ghEnv(t)
+	seedGH(t, st, "bt-a", "A", func(i *store.Issue) {
+		i.Comments = []store.Comment{{ID: "bt-c1", Text: "note", Author: "tester", CreatedAt: store.NewT(time.Now())}}
+	})
+
+	b, err := os.ReadFile(filepath.Join("..", "..", "docs", "API.md"))
+	if err != nil {
+		t.Fatalf("read API.md: %v", err)
 	}
+	doc := string(b)
+
+	if code := driveGH(t, e, "push", "--repo", "acme/widget", "--dry-run", "--json"); code != 0 {
+		t.Fatalf("dry-run exit=%d stderr=%s", code, e.Stderr.(*bytes.Buffer).String())
+	}
+	dry := decodeEnvelope(t, strings.TrimSpace(e.Stdout.(*bytes.Buffer).String()))
+	requireKeysDocumented(t, doc, dry)
+	acts, _ := dry["actions"].([]any)
+	if len(acts) == 0 {
+		t.Fatalf("dry-run emitted no actions: %v", dry)
+	}
+	requireKeysDocumented(t, doc, acts[0].(map[string]any))
+
+	e.Stdout.(*bytes.Buffer).Reset()
+	if code := driveGH(t, e, "push", "--repo", "acme/widget", "--json"); code != 0 {
+		t.Fatalf("apply exit=%d stderr=%s", code, e.Stderr.(*bytes.Buffer).String())
+	}
+	apply := decodeEnvelope(t, strings.TrimSpace(e.Stdout.(*bytes.Buffer).String()))
+	requireKeysDocumented(t, doc, apply)
+	res, _ := apply["results"].([]any)
+	if len(res) == 0 {
+		t.Fatalf("apply emitted no results: %v", apply)
+	}
+	requireKeysDocumented(t, doc, res[0].(map[string]any))
+}
+
+func requireKeysDocumented(t *testing.T, doc string, m map[string]any) {
+	t.Helper()
+	section := githubPushDocSection(t, doc)
+	for k := range m {
+		if !strings.Contains(section, `"`+k+`"`) {
+			t.Fatalf("emitted key %q not documented in the github push row", k)
+		}
+	}
+}
+
+// githubPushDocSection returns the API.md github push table row plus its details
+// paragraph, so a key check cannot accidentally match an unrelated verb's row.
+func githubPushDocSection(t *testing.T, doc string) string {
+	t.Helper()
+	start := strings.Index(doc, "`github push [--dry-run]")
+	if start < 0 {
+		t.Fatalf("API.md missing the github push row")
+	}
+	end := strings.Index(doc[start:], "\nNot initialized:")
+	if end < 0 {
+		t.Fatalf("API.md missing the section terminator after the github push row")
+	}
+	return doc[start : start+end]
 }
 
 // --- small helpers ---------------------------------------------------------
@@ -798,8 +894,14 @@ func TestGithubParseRepoURL(t *testing.T) {
 			t.Fatalf("parseRepoFromURL(%q) = %q,%v want %q", in, got, ok, want)
 		}
 	}
-	if validRepo("nope") || validRepo("a/b/c") || validRepo("/x") {
-		t.Fatalf("validRepo accepted an invalid form")
+	if _, ok := normalizeRepo("nope"); ok {
+		t.Fatalf("normalizeRepo accepted %q", "nope")
+	}
+	if _, ok := normalizeRepo("a/b/c"); ok {
+		t.Fatalf("normalizeRepo accepted %q", "a/b/c")
+	}
+	if _, ok := normalizeRepo("/x"); ok {
+		t.Fatalf("normalizeRepo accepted %q", "/x")
 	}
 }
 
@@ -815,5 +917,403 @@ func TestGithubParseIssueRef(t *testing.T) {
 	}
 	if _, _, ok := parseIssueRef("https://github.com/acme/widget/pull/5"); ok {
 		t.Fatalf("parseIssueRef should reject a non-issue URL")
+	}
+}
+
+// --- polish round: narrowed 422 classification -----------------------------
+
+// TestGithubSubIssue422OnlyDedupIsSuccess: the "already a sub-issue" 422 is a
+// no-op success (no warning); any OTHER 422 on the sub-issue link is a warning.
+func TestGithubSubIssue422OnlyDedupIsSuccess(t *testing.T) {
+	cases := []struct {
+		name        string
+		msg         string
+		wantWarning bool
+	}{
+		{"already-linked", "Validation Failed: already a sub-issue", false},
+		{"already-linked-phrase", "This issue is already linked as a sub-issue", false},
+		{"already-exists", "Validation Failed: already_exists", false},
+		{"max-sub-issues", "Validation Failed: already at the maximum number of sub-issues", true},
+		{"unrelated", "Validation Failed", true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newFakeGH(t)
+			f.subIssue422Msg = tc.msg
+			e, st, _ := ghEnv(t)
+			seedGH(t, st, "bt-parent", "Parent", nil)
+			seedGH(t, st, "bt-child", "Child", func(i *store.Issue) {
+				i.AddDependency(store.Dependency{DependsOnID: "bt-parent", Type: store.DepParent, CreatedAt: store.NewT(time.Now())})
+			})
+			if code := driveGH(t, e, "push", "--repo", "acme/widget", "--json"); code != 0 {
+				t.Fatalf("push exit=%d stderr=%s", code, e.Stderr.(*bytes.Buffer).String())
+			}
+			rep := decodeEnvelope(t, strings.TrimSpace(e.Stdout.(*bytes.Buffer).String()))
+			warns, _ := rep["warnings"].([]any)
+			gotWarning := false
+			for _, w := range warns {
+				if strings.Contains(fmt.Sprint(w), "sub-issue link under") {
+					gotWarning = true
+				}
+			}
+			if gotWarning != tc.wantWarning {
+				t.Fatalf("sub-issue warning = %v, want %v (warnings=%v)", gotWarning, tc.wantWarning, warns)
+			}
+		})
+	}
+}
+
+// TestGithubUnrelated422DoesNotDropAssignee: a 422 that is not the assignee
+// validation failure must NOT trigger the assignee-drop retry; the write fails.
+func TestGithubUnrelated422DoesNotDropAssignee(t *testing.T) {
+	f := newFakeGH(t)
+	f.rejectUnrelated422 = true
+	e, st, _ := ghEnv(t)
+	seedGH(t, st, "bt-a", "Assigned", func(i *store.Issue) { i.Assignee = "valid-user" })
+
+	if code := driveGH(t, e, "push", "--repo", "acme/widget", "--json"); code != 1 {
+		t.Fatalf("push exit=%d, want 1 (unrelated 422 is a real failure)", code)
+	}
+	if len(f.issues) != 0 {
+		t.Fatalf("server created %d issue(s); the assignee-drop retry must not fire", len(f.issues))
+	}
+	if !strings.Contains(e.Stderr.(*bytes.Buffer).String(), "creating bt-a") {
+		t.Fatalf("stderr should report the create failure: %q", e.Stderr.(*bytes.Buffer).String())
+	}
+}
+
+// TestGithubNoCommentFetchWhenNoComments: a matched issue with NO local comments
+// does not issue a comment GET (the missing set is empty regardless).
+func TestGithubNoCommentFetchWhenNoComments(t *testing.T) {
+	f := newFakeGH(t)
+	e, st, _ := ghEnv(t)
+	seedGH(t, st, "bt-a", "A", nil)
+	if code := driveGH(t, e, "push", "--repo", "acme/widget", "--json"); code != 0 {
+		t.Fatalf("first push exit=%d stderr=%s", code, e.Stderr.(*bytes.Buffer).String())
+	}
+	e.Stdout.(*bytes.Buffer).Reset()
+	if code := driveGH(t, e, "push", "--repo", "acme/widget", "--json"); code != 0 {
+		t.Fatalf("second push exit=%d stderr=%s", code, e.Stderr.(*bytes.Buffer).String())
+	}
+	rep := decodeEnvelope(t, strings.TrimSpace(e.Stdout.(*bytes.Buffer).String()))
+	if rep["skipped"] != float64(1) {
+		t.Fatalf("second push = %v, want skip 1", rep)
+	}
+	if f.commentGets != 0 {
+		t.Fatalf("issued %d comment GET(s) for a comment-less issue, want 0", f.commentGets)
+	}
+}
+
+// TestGithubCommentFetchFailureDegrades: a transient comment-fetch error on one
+// issue plans it as an update (reason notes the failure) with a warning, leaves
+// other issues untouched, and lets the push proceed.
+func TestGithubCommentFetchFailureDegrades(t *testing.T) {
+	f := newFakeGH(t)
+	e, st, _ := ghEnv(t)
+	seedGH(t, st, "bt-a", "A", func(i *store.Issue) {
+		i.Comments = []store.Comment{{ID: "bt-c1", Text: "hi", Author: "tester", CreatedAt: store.NewT(time.Now())}}
+	})
+	seedGH(t, st, "bt-b", "B", nil)
+	// Establish the mirror (both created, no comment GET yet).
+	if code := driveGH(t, e, "push", "--repo", "acme/widget", "--json"); code != 0 {
+		t.Fatalf("first push exit=%d stderr=%s", code, e.Stderr.(*bytes.Buffer).String())
+	}
+
+	// A comment added AFTER the mirror exists is the genuinely deferred one: the
+	// degraded run below must defer it (fetch failed) and a later run push it once.
+	issA, err := st.Load("bt-a")
+	if err != nil {
+		t.Fatalf("load bt-a: %v", err)
+	}
+	issA.Comments = append(issA.Comments, store.Comment{ID: "bt-c2", Text: "deferred", Author: "tester", CreatedAt: store.NewT(time.Now())})
+	if err := st.Save(issA); err != nil {
+		t.Fatalf("save bt-a: %v", err)
+	}
+
+	// Dry-run with the comment fetch failing must not abort: bt-a becomes an
+	// update, bt-b stays a skip.
+	f.failCommentFetch = 1
+	e.Stdout.(*bytes.Buffer).Reset()
+	if code := driveGH(t, e, "push", "--repo", "acme/widget", "--dry-run", "--json"); code != 0 {
+		t.Fatalf("dry-run exit=%d stderr=%s", code, e.Stderr.(*bytes.Buffer).String())
+	}
+	census := decodeEnvelope(t, strings.TrimSpace(e.Stdout.(*bytes.Buffer).String()))
+	kinds := actionKinds(t, census)
+	if kinds["bt-a"] != "update" {
+		t.Fatalf("bt-a action = %q, want update (fetch failed)", kinds["bt-a"])
+	}
+	if kinds["bt-b"] != "skip" {
+		t.Fatalf("bt-b action = %q, want skip (unaffected)", kinds["bt-b"])
+	}
+	acts, _ := census["actions"].([]any)
+	for _, a := range acts {
+		m := a.(map[string]any)
+		if m["id"] == "bt-a" && m["reason"] != "comment fetch failed" {
+			t.Fatalf("bt-a reason = %v, want 'comment fetch failed'", m["reason"])
+		}
+	}
+
+	// apply proceeds (exit 0): bt-a updated, bt-b skipped, and the warning names
+	// the fetch failure.
+	postsBefore := f.commentPosts
+	f.failCommentFetch = 1
+	e.Stdout.(*bytes.Buffer).Reset()
+	if code := driveGH(t, e, "push", "--repo", "acme/widget", "--json"); code != 0 {
+		t.Fatalf("apply exit=%d stderr=%s", code, e.Stderr.(*bytes.Buffer).String())
+	}
+	rep := decodeEnvelope(t, strings.TrimSpace(e.Stdout.(*bytes.Buffer).String()))
+	if rep["updated"] != float64(1) || rep["skipped"] != float64(1) {
+		t.Fatalf("apply counts = %v, want updated 1 skipped 1", rep)
+	}
+	warns, _ := rep["warnings"].([]any)
+	found := false
+	for _, w := range warns {
+		if strings.Contains(fmt.Sprint(w), "could not fetch comments") {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("missing comment-fetch warning: %v", warns)
+	}
+	// (a) the degraded apply issued NO comment POSTs.
+	if f.commentPosts != postsBefore {
+		t.Fatalf("degraded apply issued %d comment POST(s), want 0", f.commentPosts-postsBefore)
+	}
+	// (1) the retry invariant: a degraded update stores an EMPTY hash so the
+	// deferred comment is reconciled by a later run, never skipped forever.
+	reloaded, err := st.Load("bt-a")
+	if err != nil {
+		t.Fatalf("load bt-a: %v", err)
+	}
+	if sync, ok := reloaded.GetSync(); !ok || sync.Hash != "" {
+		t.Fatalf("degraded bookmark = %+v ok=%v, want an EMPTY hash (retry invariant)", sync, ok)
+	}
+
+	// (b) continuation: with the fetch working again, the deferred comment is
+	// pushed EXACTLY ONCE, then a third run skips the issue.
+	postsBefore2 := f.commentPosts
+	e.Stdout.(*bytes.Buffer).Reset()
+	if code := driveGH(t, e, "push", "--repo", "acme/widget", "--json"); code != 0 {
+		t.Fatalf("reconcile push exit=%d stderr=%s", code, e.Stderr.(*bytes.Buffer).String())
+	}
+	rep2 := decodeEnvelope(t, strings.TrimSpace(e.Stdout.(*bytes.Buffer).String()))
+	if rep2["comments_created"] != float64(1) {
+		t.Fatalf("reconcile comments_created = %v, want 1", rep2["comments_created"])
+	}
+	if delta := f.commentPosts - postsBefore2; delta != 1 {
+		t.Fatalf("reconcile posted %d comment(s), want exactly 1", delta)
+	}
+
+	// Third run: nothing left to do for bt-a.
+	e.Stdout.(*bytes.Buffer).Reset()
+	if code := driveGH(t, e, "push", "--repo", "acme/widget", "--json"); code != 0 {
+		t.Fatalf("third push exit=%d stderr=%s", code, e.Stderr.(*bytes.Buffer).String())
+	}
+	rep3 := decodeEnvelope(t, strings.TrimSpace(e.Stdout.(*bytes.Buffer).String()))
+	if rep3["updated"] != float64(0) {
+		t.Fatalf("third run updated = %v, want 0", rep3["updated"])
+	}
+	if rk := resultActionKinds(t, rep3); rk["bt-a"] != "skipped" {
+		t.Fatalf("third run bt-a action = %q, want skipped", rk["bt-a"])
+	}
+}
+
+// TestGithubHumanStreams pins the render stream convention: results on stdout,
+// warnings on stderr.
+func TestGithubHumanStreams(t *testing.T) {
+	newFakeGH(t)
+	e, st, _ := ghEnv(t)
+	seedGH(t, st, "bt-a", "A", nil)
+	seedGH(t, st, "bt-empty", " ", nil) // empty title -> planning warning
+
+	if code := driveGH(t, e, "push", "--repo", "acme/widget", "--dry-run"); code != 0 {
+		t.Fatalf("dry-run exit=%d", code)
+	}
+	stdout := e.Stdout.(*bytes.Buffer).String()
+	stderr := e.Stderr.(*bytes.Buffer).String()
+	if !strings.Contains(stdout, "github push --dry-run") {
+		t.Fatalf("dry-run result not on stdout: stdout=%q", stdout)
+	}
+	if strings.Contains(stdout, "warning:") {
+		t.Fatalf("dry-run warnings leaked to stdout: %q", stdout)
+	}
+	if !strings.Contains(stderr, "warning:") {
+		t.Fatalf("dry-run warning not on stderr: stderr=%q", stderr)
+	}
+	if strings.Contains(stderr, "would create") {
+		t.Fatalf("dry-run result leaked to stderr: %q", stderr)
+	}
+
+	e.Stdout.(*bytes.Buffer).Reset()
+	e.Stderr.(*bytes.Buffer).Reset()
+	if code := driveGH(t, e, "push", "--repo", "acme/widget"); code != 0 {
+		t.Fatalf("apply exit=%d", code)
+	}
+	stdout = e.Stdout.(*bytes.Buffer).String()
+	stderr = e.Stderr.(*bytes.Buffer).String()
+	if !strings.Contains(stdout, "github push →") {
+		t.Fatalf("apply result not on stdout: %q", stdout)
+	}
+	if strings.Contains(stdout, "warning:") {
+		t.Fatalf("apply warnings leaked to stdout: %q", stdout)
+	}
+	if !strings.Contains(stderr, "warning:") {
+		t.Fatalf("apply warning not on stderr: %q", stderr)
+	}
+}
+
+// --- polish round: repo resolution -----------------------------------------
+
+// gitRun runs one git command in dir, failing the test on error.
+func gitRun(t *testing.T, dir string, args ...string) {
+	t.Helper()
+	cmd := exec.Command("git", append([]string{"-C", dir}, args...)...)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("git %v in %s: %v\n%s", args, dir, err, out)
+	}
+}
+
+// initRepoWithRemote creates a fresh git repo with an optional origin remote.
+func initRepoWithRemote(t *testing.T, remote string) string {
+	t.Helper()
+	dir := t.TempDir()
+	gitRun(t, dir, "init", "-q")
+	if remote != "" {
+		gitRun(t, dir, "remote", "add", "origin", remote)
+	}
+	return dir
+}
+
+// TestGithubResolveRepo covers the store-root/cwd precedence, repo_source
+// values, .git tolerance, and the no-remote error, against real git repos.
+func TestGithubResolveRepo(t *testing.T) {
+	storeRoot := initRepoWithRemote(t, "https://github.com/store/root.git")
+	storeDir := filepath.Join(storeRoot, ".issues")
+	if err := os.MkdirAll(storeDir, 0o755); err != nil {
+		t.Fatalf("mkdir .issues: %v", err)
+	}
+	cwd := initRepoWithRemote(t, "git@github.com:work/dir.git")
+
+	repo, source, err := resolveGitHubRepo("", storeDir, cwd)
+	if err != nil || repo != "store/root" || source != "git remote (store root)" {
+		t.Fatalf("store-root precedence: repo=%q source=%q err=%v", repo, source, err)
+	}
+
+	// store root without an origin falls through to the working dir.
+	noRemote := initRepoWithRemote(t, "")
+	noRemoteStore := filepath.Join(noRemote, ".issues")
+	if err := os.MkdirAll(noRemoteStore, 0o755); err != nil {
+		t.Fatalf("mkdir .issues: %v", err)
+	}
+	repo, source, err = resolveGitHubRepo("", noRemoteStore, cwd)
+	if err != nil || repo != "work/dir" || source != "git remote (working dir)" {
+		t.Fatalf("cwd fallback: repo=%q source=%q err=%v", repo, source, err)
+	}
+
+	// an explicit --repo wins and a trailing .git is normalized away.
+	repo, source, err = resolveGitHubRepo("acme/widget.git", storeDir, cwd)
+	if err != nil || repo != "acme/widget" || source != "flag --repo" {
+		t.Fatalf("flag precedence: repo=%q source=%q err=%v", repo, source, err)
+	}
+
+	// no remote anywhere is an error.
+	repo, source, err = resolveGitHubRepo("", noRemoteStore, noRemote)
+	if err == nil || repo != "" || source != "" {
+		t.Fatalf("no-remote: repo=%q source=%q err=%v (want error)", repo, source, err)
+	}
+}
+
+// TestGithubNoRemoteExitsOne: with no --repo and no git origin anywhere, the
+// push exits 1 (not a usage error) with the documented message.
+func TestGithubNoRemoteExitsOne(t *testing.T) {
+	newFakeGH(t) // provides token + API base
+	root := initRepoWithRemote(t, "")
+	st, err := store.Init(filepath.Join(root, ".issues"), "bt")
+	if err != nil {
+		t.Fatalf("init store: %v", err)
+	}
+	e := &Env{Stdout: &bytes.Buffer{}, Stderr: &bytes.Buffer{}, Cwd: root, Actor: "tester", Store: st}
+	if code := driveGH(t, e, "push"); code != 1 {
+		t.Fatalf("no-remote exit = %d, want 1", code)
+	}
+	if !strings.Contains(e.Stderr.(*bytes.Buffer).String(), "no --repo given") {
+		t.Fatalf("stderr should name the missing repo: %q", e.Stderr.(*bytes.Buffer).String())
+	}
+}
+
+// TestGithubNormalizeRepo: owner/name.git normalizes to owner/name.
+func TestGithubNormalizeRepo(t *testing.T) {
+	if r, ok := normalizeRepo("owner/name"); !ok || r != "owner/name" {
+		t.Fatalf("normalizeRepo(owner/name) = %q,%v", r, ok)
+	}
+	if r, ok := normalizeRepo("owner/name.git"); !ok || r != "owner/name" {
+		t.Fatalf("normalizeRepo(owner/name.git) = %q,%v want owner/name", r, ok)
+	}
+	if _, ok := normalizeRepo("owner/.git"); ok {
+		t.Fatalf("normalizeRepo accepted owner/.git (empty name)")
+	}
+}
+
+// TestGithubCommentParityUpdatePath pins preview-vs-apply parity on the UPDATE
+// path when a comment is added to an already-mirrored issue, and proves a
+// degraded (fetch-failed) dry-run never inflates would_comment.
+func TestGithubCommentParityUpdatePath(t *testing.T) {
+	f := newFakeGH(t)
+	e, st, _ := ghEnv(t)
+	seedGH(t, st, "bt-a", "A", nil)
+	if code := driveGH(t, e, "push", "--repo", "acme/widget", "--json"); code != 0 {
+		t.Fatalf("first push exit=%d stderr=%s", code, e.Stderr.(*bytes.Buffer).String())
+	}
+	iss, err := st.Load("bt-a")
+	if err != nil {
+		t.Fatalf("load bt-a: %v", err)
+	}
+	iss.Comments = append(iss.Comments, store.Comment{ID: "bt-c1", Text: "later", Author: "tester", CreatedAt: store.NewT(time.Now())})
+	if err := st.Save(iss); err != nil {
+		t.Fatalf("save bt-a: %v", err)
+	}
+
+	e.Stdout.(*bytes.Buffer).Reset()
+	if code := driveGH(t, e, "push", "--repo", "acme/widget", "--dry-run", "--json"); code != 0 {
+		t.Fatalf("dry-run exit=%d stderr=%s", code, e.Stderr.(*bytes.Buffer).String())
+	}
+	census := decodeEnvelope(t, strings.TrimSpace(e.Stdout.(*bytes.Buffer).String()))
+	if census["would_update"] != float64(1) || census["would_comment"] != float64(1) {
+		t.Fatalf("update-path dry-run = %v, want would_update=1 would_comment=1", census)
+	}
+
+	e.Stdout.(*bytes.Buffer).Reset()
+	if code := driveGH(t, e, "push", "--repo", "acme/widget", "--json"); code != 0 {
+		t.Fatalf("apply exit=%d stderr=%s", code, e.Stderr.(*bytes.Buffer).String())
+	}
+	rep := decodeEnvelope(t, strings.TrimSpace(e.Stdout.(*bytes.Buffer).String()))
+	if rep["updated"] != float64(1) || rep["comments_created"] != float64(1) {
+		t.Fatalf("update-path apply = %v, want updated=1 comments_created=1", rep)
+	}
+	if census["would_comment"] != rep["comments_created"] {
+		t.Fatalf("parity drift: would_comment=%v vs comments_created=%v", census["would_comment"], rep["comments_created"])
+	}
+
+	// A degraded fetch must NOT inflate would_comment: the missing set is unknown,
+	// so the pending-comment count is 0, not the deferred total.
+	iss2, err := st.Load("bt-a")
+	if err != nil {
+		t.Fatalf("reload bt-a: %v", err)
+	}
+	iss2.Comments = append(iss2.Comments, store.Comment{ID: "bt-c2", Text: "deferred", Author: "tester", CreatedAt: store.NewT(time.Now())})
+	if err := st.Save(iss2); err != nil {
+		t.Fatalf("save bt-a: %v", err)
+	}
+	f.failCommentFetch = 1
+	e.Stdout.(*bytes.Buffer).Reset()
+	if code := driveGH(t, e, "push", "--repo", "acme/widget", "--dry-run", "--json"); code != 0 {
+		t.Fatalf("degraded dry-run exit=%d stderr=%s", code, e.Stderr.(*bytes.Buffer).String())
+	}
+	dc := decodeEnvelope(t, strings.TrimSpace(e.Stdout.(*bytes.Buffer).String()))
+	if dc["would_update"] != float64(1) {
+		t.Fatalf("degraded dry-run would_update = %v, want 1", dc["would_update"])
+	}
+	if dc["would_comment"] != float64(0) {
+		t.Fatalf("degraded dry-run would_comment = %v, want 0 (deferred fetch must not inflate)", dc["would_comment"])
 	}
 }

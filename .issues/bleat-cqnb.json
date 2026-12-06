@@ -2,12 +2,30 @@
   "id": "bleat-cqnb",
   "title": "M4 polish: non-blocking review-panel findings on github push",
   "description": "Panel PASS round raised warns worth fixing before heavy live use: (1) isAlreadySubIssue treats ANY 422 as dedup-success — swallow genuine link failures silently (x3 passes); narrow to the already-linked message, warn otherwise. (2) buildGithubPlan does per-matched-issue comment-marker GETs inline; one transient fetch error aborts the whole push (x4) — hoist to snapshot, fetch only when local comments exist, downgrade per-issue failure to force-update. (3) human render reportedly writes results to Stderr vs repo Stdout convention (x1, unverified) — check and fix. (4) resolveGitHubRepo store-root/cwd precedence untested (x3) — temp-git-repo test + document exit-1 no-remote case. Infos: assignee-422 retry can clear valid remote assignee; GitHubAPIBase mutable global test seam; API.md envelope literals omit repo_source/comments keys; SetSync discards pre-existing metadata.sync (namespace it); validRepo accepts owner/name.git; errors.As in gh helpers; would_comment parity pin + would_link gap.",
-  "status": "open",
+  "status": "closed",
   "priority": 2,
   "issue_type": "task",
+  "assignee": "greg",
   "created_at": "2026-12-06T11:22:13.638305727Z",
   "created_by": "greg",
-  "updated_at": "2026-12-06T11:22:13.638305727Z",
+  "updated_at": "2026-12-06T11:43:21.456538525Z",
+  "started_at": "2026-12-06T11:26:46.029777970Z",
+  "closed_at": "2026-12-06T11:43:21.456538525Z",
+  "close_reason": "All tracked findings fixed and panel-PASS; residual non-blocking notes recorded in comments.",
   "external_ref": "https://github.com/goatherdai/bleat/issues/7",
+  "comments": [
+    {
+      "id": "5cdbdc77-73cf-40bb-a48e-876dfc82a902",
+      "author": "greg",
+      "text": "Polish round dispatched via delegate→review_panel loop. Scope: 4 warns (422-dedup narrowing, comment-fetch robustness, stdout convention, repo-resolution tests) + cheap infos (assignee-422 narrowing, errors.As, .git suffix, API.md literal pins, would_comment parity pin, baseURL injection, dead decode trim). Hard regression gate: payload composition and hash semantics unchanged — live dry-run must still report 11 skip after landing. Deferred: engine extraction, serializer unification, pointer-aliasing refactor, would_link design.",
+      "created_at": "2026-12-06T11:26:46.038493720Z"
+    },
+    {
+      "id": "59420ddf-c792-4c47-aff5-ade1d514c0b2",
+      "author": "greg",
+      "text": "Polish shipped through 3 developer rounds + 3 panels (final: PASS, 0 errors, 5/5 passes verified load-bearing claims). All original findings fixed: 422 classifiers narrowed + discriminating tests, comment-fetch degrade with empty-hash retry + exactly-once reconciliation pins, stdout convention, real-git repo-resolution tests, .git normalization, doc literal pins, decodeJSON single construction site, dead code removed. Host-verified: full suite green, live dry-run 10 skip + 1 update (this issue's own local changes — payload/hash gate holds). DEFERRED residuals from final panel (non-blocking, reopen if they bite): (1) name the degraded/empty-hash invariant at one site instead of re-deriving at saveSync call sites; (2) guard BLEAT_GITHUB_API_BASE seam (refuse non-https/non-loopback Authorization or build-tag it); (3) permanent sub-issue 422 re-warns every push for skipped issues — guard warning to non-skip actions or record failed links; plus info-level notes (redundant degraded re-PATCH, free-text 422 breadth, degraded unknown-vs-zero comments marker, git-binary test skip, doc-pin guard tightening).",
+      "created_at": "2026-12-06T11:43:21.451123341Z"
+    }
+  ],
   "metadata": {"sync":{"hash":"sha256:f494698f0143750eca86971463beabcdb9839c7959e09d216c86544d62827981","number":7,"pushed_at":"2026-12-06T11:23:48Z"}}
 }

@@ -7,8 +7,6 @@ import (
 	"sort"
 	"strings"
 	"testing"
-
-	"github.com/goatherdai/bleat/internal/cli"
 )
 
 // assertAlphaDeep verifies every JSON object at every nesting level has its
@@ -76,9 +74,7 @@ func TestGithubEnvelopesAlphabetical(t *testing.T) {
 	})
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
-	old := cli.GitHubAPIBase
-	cli.GitHubAPIBase = srv.URL
-	defer func() { cli.GitHubAPIBase = old }()
+	t.Setenv("BLEAT_GITHUB_API_BASE", srv.URL)
 	t.Setenv("GITHUB_TOKEN", "x")
 
 	dry := h.mustRun(t, "github", "push", "--dry-run", "--repo", "acme/widget", "--json")

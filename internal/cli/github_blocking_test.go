@@ -31,7 +31,7 @@ func TestGithubCommentAddedAfterPushMirrors(t *testing.T) {
 	if code := driveGH(t, e, "push", "--repo", "acme/widget", "--dry-run", "--json"); code != 0 {
 		t.Fatalf("dry-run exit=%d stderr=%s", code, e.Stderr.(*bytes.Buffer).String())
 	}
-	census := decodeJSON(t, strings.TrimSpace(e.Stdout.(*bytes.Buffer).String()))
+	census := decodeEnvelope(t, strings.TrimSpace(e.Stdout.(*bytes.Buffer).String()))
 	if census["would_comment"] != float64(1) || census["would_update"] != float64(1) {
 		t.Fatalf("dry-run after comment = %v (want would_comment=1, would_update=1)", census)
 	}
@@ -40,7 +40,7 @@ func TestGithubCommentAddedAfterPushMirrors(t *testing.T) {
 	if code := driveGH(t, e, "push", "--repo", "acme/widget", "--json"); code != 0 {
 		t.Fatalf("second push exit=%d stderr=%s", code, e.Stderr.(*bytes.Buffer).String())
 	}
-	rep := decodeJSON(t, strings.TrimSpace(e.Stdout.(*bytes.Buffer).String()))
+	rep := decodeEnvelope(t, strings.TrimSpace(e.Stdout.(*bytes.Buffer).String()))
 	if rep["comments_created"] != float64(1) {
 		t.Fatalf("comments_created = %v, want 1", rep["comments_created"])
 	}
@@ -62,7 +62,7 @@ func TestGithubFailedCommentRetried(t *testing.T) {
 	if code := driveGH(t, e, "push", "--repo", "acme/widget", "--json"); code != 0 {
 		t.Fatalf("first push exit=%d stderr=%s", code, e.Stderr.(*bytes.Buffer).String())
 	}
-	rep1 := decodeJSON(t, strings.TrimSpace(e.Stdout.(*bytes.Buffer).String()))
+	rep1 := decodeEnvelope(t, strings.TrimSpace(e.Stdout.(*bytes.Buffer).String()))
 	if rep1["comments_created"] != float64(0) {
 		t.Fatalf("first push comments_created = %v, want 0 (actual, not attempted)", rep1["comments_created"])
 	}
@@ -74,7 +74,7 @@ func TestGithubFailedCommentRetried(t *testing.T) {
 	if code := driveGH(t, e, "push", "--repo", "acme/widget", "--json"); code != 0 {
 		t.Fatalf("second push exit=%d stderr=%s", code, e.Stderr.(*bytes.Buffer).String())
 	}
-	rep2 := decodeJSON(t, strings.TrimSpace(e.Stdout.(*bytes.Buffer).String()))
+	rep2 := decodeEnvelope(t, strings.TrimSpace(e.Stdout.(*bytes.Buffer).String()))
 	if rep2["comments_created"] != float64(1) {
 		t.Fatalf("second push comments_created = %v, want 1 (retried)", rep2["comments_created"])
 	}
@@ -126,7 +126,7 @@ func TestGithubForeignExternalRefCreates(t *testing.T) {
 	if code := driveGH(t, e, "push", "--repo", "acme/widget", "--json"); code != 0 {
 		t.Fatalf("push exit=%d stderr=%s", code, e.Stderr.(*bytes.Buffer).String())
 	}
-	rep := decodeJSON(t, strings.TrimSpace(e.Stdout.(*bytes.Buffer).String()))
+	rep := decodeEnvelope(t, strings.TrimSpace(e.Stdout.(*bytes.Buffer).String()))
 	if rep["created"] != float64(1) || rep["updated"] != float64(0) {
 		t.Fatalf("counts = %v (foreign extref must create, not update)", rep)
 	}

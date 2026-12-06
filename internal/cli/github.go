@@ -59,6 +59,9 @@ type ghAction struct {
 	Payload      ghPayload
 	Hash         string
 	Comments     []ghComment // create/update: comments whose marker is absent remotely
+	// Degraded marks an update whose comment fetch failed: the comment set is
+	// unknown, so the bookmark must NOT record a full hash (the run re-tries).
+	Degraded bool
 }
 
 // ghPlan is the whole computed plan plus any non-fatal planning warnings.
@@ -128,16 +131,13 @@ func (e *Env) cmdGithub(f *flags, operands []string) int {
 	}
 
 	ctx := context.Background()
-	c := newGHClient(token)
+	c := newGHClient(token, githubAPIBase())
 
 	remotes, err := fetchRemoteIndex(ctx, c, repo)
 	if err != nil {
 		return e.fail(err)
 	}
-	plan, err := buildGithubPlan(ctx, issues, ix, remotes, c, repo)
-	if err != nil {
-		return e.fail(err)
-	}
+	plan := buildGithubPlan(ctx, issues, ix, remotes, c, repo)
 	plan.RepoSource = source
 
 	if f.truthy("dry-run") {
@@ -168,10 +168,10 @@ func (e *Env) cmdGithub(f *flags, operands []string) int {
 // repo came from.
 func resolveGitHubRepo(flagRepo, storeDir, cwd string) (repo, source string, err error) {
 	if r := strings.TrimSpace(flagRepo); r != "" {
-		if !validRepo(r) {
-			return "", "", &repoUsageError{fmt.Sprintf("invalid --repo %q: expected owner/name", r)}
+		if n, ok := normalizeRepo(r); ok {
+			return n, "flag --repo", nil
 		}
-		return r, "flag --repo", nil
+		return "", "", &repoUsageError{fmt.Sprintf("invalid --repo %q: expected owner/name", r)}
 	}
 	type cand struct{ dir, label string }
 	var cands []cand
@@ -198,11 +198,23 @@ func gitOrigin(dir string) (string, bool) {
 	return parseRepoFromURL(string(out))
 }
 
-// validRepo reports whether s is a single owner/name pair.
-func validRepo(s string) bool {
+// normalizeRepo returns the canonical owner/name for s, stripping a trailing
+// ".git" from the name segment (owner/name.git → owner/name). ok is false when s
+// is not a single owner/name pair.
+func normalizeRepo(s string) (string, bool) {
+	s = strings.TrimSpace(s)
+	if strings.ContainsAny(s, " \t") {
+		return "", false
+	}
 	parts := strings.Split(s, "/")
-	return len(parts) == 2 && parts[0] != "" && parts[1] != "" &&
-		!strings.ContainsAny(s, " \t")
+	if len(parts) != 2 || parts[0] == "" || parts[1] == "" {
+		return "", false
+	}
+	name := strings.TrimSuffix(parts[1], ".git")
+	if name == "" {
+		return "", false
+	}
+	return parts[0] + "/" + name, true
 }
 
 // parseRepoFromURL extracts owner/name from https and ssh remote URL forms.
@@ -310,7 +322,7 @@ func (idx *remoteIndex) match(repo string, i *store.Issue) *ghRemoteIssue {
 // The skip decision folds in the local COMMENT set: even when the content hash
 // matches, a matched issue is promoted to update if any local comment marker is
 // missing remotely. Otherwise a comment added after a push would never mirror.
-func buildGithubPlan(ctx context.Context, issues []*store.Issue, ix *store.Index, remotes *remoteIndex, c *ghClient, repo string) (*ghPlan, error) {
+func buildGithubPlan(ctx context.Context, issues []*store.Issue, ix *store.Index, remotes *remoteIndex, c *ghClient, repo string) *ghPlan {
 	plan := &ghPlan{Repo: repo}
 	for _, i := range issues {
 		if strings.TrimSpace(i.Title) == "" {
@@ -337,13 +349,23 @@ func buildGithubPlan(ctx context.Context, issues []*store.Issue, ix *store.Index
 		}
 		// Fetch the markers already on the matched issue so the content hash is
 		// never the sole skip signal: a missing comment must still be pushed.
-		markers, err := c.listCommentMarkers(ctx, repo, remote.Number)
-		if err != nil {
-			return nil, fmt.Errorf("fetching comments for #%d (%s): %w", remote.Number, i.ID, err)
+		// Skip the fetch entirely when the local issue has no comments — its
+		// missing set is empty regardless. A transient fetch failure degrades to
+		// a force-update for THIS issue (with a warning) rather than aborting the
+		// whole push; the next successful run re-evaluates the comment set.
+		var missing []ghComment
+		fetchFailed := false
+		if len(i.Comments) > 0 {
+			markers, err := c.listCommentMarkers(ctx, repo, remote.Number)
+			if err != nil {
+				fetchFailed = true
+				plan.Warnings = append(plan.Warnings, fmt.Sprintf("%s: could not fetch comments for #%d: %v — planning an update (comment sync deferred)", i.ID, remote.Number, err))
+			} else {
+				missing = missingComments(i, markers)
+			}
 		}
-		missing := missingComments(i, markers)
 		st, hasSync := i.GetSync()
-		if hasSync && st.Hash == hash && len(missing) == 0 {
+		if hasSync && st.Hash == hash && len(missing) == 0 && !fetchFailed {
 			plan.Actions = append(plan.Actions, ghAction{
 				IssueID:      i.ID,
 				Kind:         ghSkip,
@@ -357,7 +379,10 @@ func buildGithubPlan(ctx context.Context, issues []*store.Issue, ix *store.Index
 			continue
 		}
 		reason := "content changed"
-		if hasSync && st.Hash == hash {
+		switch {
+		case fetchFailed:
+			reason = "comment fetch failed"
+		case hasSync && st.Hash == hash:
 			reason = "new comments"
 		}
 		plan.Actions = append(plan.Actions, ghAction{
@@ -370,9 +395,10 @@ func buildGithubPlan(ctx context.Context, issues []*store.Issue, ix *store.Index
 			Payload:      p,
 			Hash:         hash,
 			Comments:     missing,
+			Degraded:     fetchFailed,
 		})
 	}
-	return plan, nil
+	return plan
 }
 
 // composePayload builds the exact GitHub field set for one issue.
@@ -588,7 +614,10 @@ func applyPlan(ctx context.Context, plan *ghPlan, ix *store.Index, byID map[stri
 			}
 			commented, commentsOK := pushComments(ctx, c, plan.Repo, remote.Number, a.Comments, &rep.Warnings)
 			rep.CommentsCreated += commented
-			if err := saveSync(st, iss, url, a.Hash, remote.Number, commentsOK); err != nil {
+			// A degraded update (comment fetch failed) has an UNKNOWN comment set:
+			// never record a full hash, or the deferred comments would be skipped
+			// forever. An empty hash forces the next run to reconcile via re-fetch.
+			if err := saveSync(st, iss, url, a.Hash, remote.Number, commentsOK && !a.Degraded); err != nil {
 				return rep, err
 			}
 			rep.Updated++
@@ -620,8 +649,8 @@ func applyPlan(ctx context.Context, plan *ghPlan, ix *store.Index, byID map[stri
 				continue
 			}
 			if err := c.addSubIssue(ctx, plan.Repo, parentNum, a.RemoteID); err != nil {
-				// "already a sub-issue" (and similar validation 422s) is a
-				// no-op success for this idempotent link, not a failure.
+				// Only the "already a sub-issue" / already-linked 422 is a no-op
+				// success for this idempotent link; every other 422 is a warning.
 				if !isAlreadySubIssue(err) {
 					rep.Warnings = append(rep.Warnings, fmt.Sprintf("%s: sub-issue link under #%d failed: %v", iss.ID, parentNum, err))
 				}
@@ -678,19 +707,44 @@ func updateWithFallback(ctx context.Context, c *ghClient, repo string, number in
 	return remote, nil, err
 }
 
+// isAlreadySubIssue reports whether err is the sub-issues endpoint's 422 for an
+// ALREADY-linked child — the only 422 that is success for an idempotent link.
+// It matches only the documented already-linked phrasings; it CANNOT tell
+// "linked under this parent" from "linked under another parent" (both read as
+// already-linked), so it is used solely to suppress a redundant warning. Any
+// other 422 — including "already at the maximum number of sub-issues" — is a
+// real failure the caller warns about.
+func isAlreadySubIssue(err error) bool {
+	var ge *ghError
+	if !errors.As(err, &ge) || ge.Status != 422 {
+		return false
+	}
+	text := ghErrorText(ge)
+	return strings.Contains(text, "already linked") ||
+		strings.Contains(text, "already a sub-issue") ||
+		strings.Contains(text, "already a sub issue") ||
+		strings.Contains(text, "already_exists") ||
+		strings.Contains(text, "already exists")
+}
+
+// ghErrorText lowercases a ghError's message and raw body so a specific 422
+// variant can be matched case-insensitively without re-parsing the JSON.
+func ghErrorText(ge *ghError) string {
+	return strings.ToLower(ge.Message + "\n" + ge.Body)
+}
+
+// ghIsAssigneeReject reports whether err is a 422 caused by the assignee field
+// specifically (an assignee that is not a valid GitHub user). A 422 about
+// anything else must NOT clear a valid assignee via the retry.
 func ghIsAssigneeReject(err error, p ghPayload) bool {
 	if p.Assignee == "" || err == nil {
 		return false
 	}
-	ge, ok := err.(*ghError)
-	return ok && ge.Status == 422
-}
-
-// isAlreadySubIssue reports whether err is a 422 from the sub-issues endpoint —
-// most commonly "already a sub-issue", which is success for an idempotent link.
-func isAlreadySubIssue(err error) bool {
-	ge, ok := err.(*ghError)
-	return ok && ge.Status == 422
+	var ge *ghError
+	if !errors.As(err, &ge) || ge.Status != 422 {
+		return false
+	}
+	return strings.Contains(ghErrorText(ge), "assignee")
 }
 
 // pushComments POSTs each marker-bearing comment, returning how many actually
@@ -819,19 +873,20 @@ func marshalEnvelope(v any) string {
 	return strings.TrimRight(buf.String(), "\n")
 }
 
-// renderDryRunHuman writes the dry-run summary to stderr.
+// renderDryRunHuman writes the dry-run RESULT summary to stdout (the repo
+// convention: results on stdout, hints/warnings on stderr).
 func (e *Env) renderDryRunHuman(plan *ghPlan) {
 	create, update, skip, comments := planCounts(plan)
-	fmt.Fprintf(e.Stderr, "github push --dry-run → %s (source: %s): would create %d, update %d, skip %d, comment %d\n",
+	e.printf("github push --dry-run → %s (source: %s): would create %d, update %d, skip %d, comment %d\n",
 		plan.Repo, plan.RepoSource, create, update, skip, comments)
 	for _, w := range plan.Warnings {
 		fmt.Fprintf(e.Stderr, "warning: %s\n", w)
 	}
 }
 
-// renderApplyHuman writes the apply summary to stderr.
+// renderApplyHuman writes the apply RESULT summary to stdout (warnings stderr).
 func (e *Env) renderApplyHuman(rep *ghApplyReport) {
-	fmt.Fprintf(e.Stderr, "github push → %s (source: %s): created %d, updated %d, skipped %d, comments %d\n",
+	e.printf("github push → %s (source: %s): created %d, updated %d, skipped %d, comments %d\n",
 		rep.Repo, rep.RepoSource, rep.Created, rep.Updated, rep.Skipped, rep.CommentsCreated)
 	for _, w := range rep.Warnings {
 		fmt.Fprintf(e.Stderr, "warning: %s\n", w)

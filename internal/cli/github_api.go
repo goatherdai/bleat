@@ -7,15 +7,24 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"os"
 	"regexp"
 	"strconv"
 	"strings"
 	"time"
 )
 
-// GitHubAPIBase is the REST base URL. It is a package variable so tests can
-// point it at an httptest.Server; production leaves it at api.github.com.
-var GitHubAPIBase = "https://api.github.com"
+// defaultGitHubAPIBase is the public GitHub REST endpoint.
+const defaultGitHubAPIBase = "https://api.github.com"
+
+// githubAPIBase returns the REST base URL to use: BLEAT_GITHUB_API_BASE when set
+// (a test seam for pointing the client at an httptest server), else api.github.com.
+func githubAPIBase() string {
+	if v := strings.TrimRight(strings.TrimSpace(os.Getenv("BLEAT_GITHUB_API_BASE")), "/"); v != "" {
+		return v
+	}
+	return defaultGitHubAPIBase
+}
 
 // maxRateWait caps a single rate-limit wait. The overall budget for one push is
 // therefore one bounded wait of at most maxRateWait per blocked request, after
@@ -24,30 +33,22 @@ var GitHubAPIBase = "https://api.github.com"
 // up where it stopped).
 const maxRateWait = 60 * time.Second
 
-// ghRemoteIssue is the subset of the GitHub issue object bleat reads.
+// ghRemoteIssue is the subset of the GitHub issue object bleat actually reads:
+// the REST id (sub-issue linking), number and html_url (matching + report), the
+// body (embedded marker scan), and PullRequest (to exclude issues-endpoint PRs).
 type ghRemoteIssue struct {
 	ID      int    `json:"id"`
-	NodeID  string `json:"node_id"`
 	Number  int    `json:"number"`
 	HTMLURL string `json:"html_url"`
-	State   string `json:"state"`
-	Title   string `json:"title"`
 	Body    string `json:"body"`
-	Labels  []struct {
-		Name string `json:"name"`
-	} `json:"labels"`
-	Assignee *struct {
-		Login string `json:"login"`
-	} `json:"assignee"`
 	// PullRequest is non-nil for issues-endpoint entries that are really PRs;
 	// they are excluded from the mirror index.
 	PullRequest *struct{} `json:"pull_request"`
 }
 
-// ghRemoteComment is one GitHub issue comment; only id and body matter for
-// marker dedup.
+// ghRemoteComment is one GitHub issue comment. Dedup keys on Body (the embedded
+// bleat marker); the remote id is not read, so it is not decoded.
 type ghRemoteComment struct {
-	ID   int    `json:"id"`
 	Body string `json:"body"`
 }
 
@@ -77,9 +78,16 @@ type ghClient struct {
 	now     func() time.Time    // injectable for tests
 }
 
-func newGHClient(token string) *ghClient {
+// newGHClient builds a client for token against baseURL; an empty baseURL means
+// the public api.github.com. The base URL is threaded in rather than read from a
+// package variable so tests point at an httptest server with no global mutation.
+func newGHClient(token, baseURL string) *ghClient {
+	baseURL = strings.TrimRight(strings.TrimSpace(baseURL), "/")
+	if baseURL == "" {
+		baseURL = defaultGitHubAPIBase
+	}
 	return &ghClient{
-		baseURL: GitHubAPIBase,
+		baseURL: baseURL,
 		token:   token,
 		http:    &http.Client{Timeout: 30 * time.Second},
 		sleep:   time.Sleep,
@@ -167,9 +175,11 @@ func rateLimitWait(hdr http.Header, now time.Time) (time.Duration, bool) {
 	return 0, false
 }
 
-// decodeArray unmarshals a JSON array response into out, turning a non-2xx into
-// a *ghError.
-func decodeArray(status int, data []byte, out any) error {
+// decodeJSON unmarshals a 2xx JSON response body (array OR object) into out,
+// turning a non-2xx into a *ghError. It is the SINGLE place a *ghError is built
+// from a response, so every endpoint classifies HTTP failures identically. An
+// empty 2xx body is not an error.
+func decodeJSON(status int, data []byte, out any) error {
 	if status < 200 || status >= 300 {
 		var m struct {
 			Message string `json:"message"`
@@ -177,12 +187,10 @@ func decodeArray(status int, data []byte, out any) error {
 		_ = json.Unmarshal(data, &m)
 		return &ghError{Status: status, Message: m.Message, Body: string(data)}
 	}
+	if len(bytes.TrimSpace(data)) == 0 {
+		return nil
+	}
 	return json.Unmarshal(data, out)
-}
-
-// decodeObject is the single-object counterpart of decodeArray.
-func decodeObject(status int, data []byte, out any) error {
-	return decodeArray(status, data, out)
 }
 
 // listIssues fetches every issue in repo (state=all, paginated) so the push
@@ -197,7 +205,7 @@ func (c *ghClient) listIssues(ctx context.Context, repo string) ([]*ghRemoteIssu
 			return nil, err
 		}
 		var batch []*ghRemoteIssue
-		if err := decodeArray(status, data, &batch); err != nil {
+		if err := decodeJSON(status, data, &batch); err != nil {
 			return nil, err
 		}
 		all = append(all, batch...)
@@ -218,7 +226,7 @@ func (c *ghClient) listCommentMarkers(ctx context.Context, repo string, number i
 			return nil, err
 		}
 		var batch []ghRemoteComment
-		if err := decodeArray(status, data, &batch); err != nil {
+		if err := decodeJSON(status, data, &batch); err != nil {
 			return nil, err
 		}
 		for _, cm := range batch {
@@ -247,7 +255,7 @@ func (c *ghClient) createIssue(ctx context.Context, repo string, p ghPayload) (*
 		return nil, err
 	}
 	var out ghRemoteIssue
-	if err := decodeObject(status, data, &out); err != nil {
+	if err := decodeJSON(status, data, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil
@@ -273,7 +281,7 @@ func (c *ghClient) updateIssue(ctx context.Context, repo string, number int, p g
 		return nil, err
 	}
 	var out ghRemoteIssue
-	if err := decodeObject(status, data, &out); err != nil {
+	if err := decodeJSON(status, data, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil
@@ -286,14 +294,8 @@ func (c *ghClient) createComment(ctx context.Context, repo string, number int, b
 	if err != nil {
 		return err
 	}
-	if status < 200 || status >= 300 {
-		var m struct {
-			Message string `json:"message"`
-		}
-		_ = json.Unmarshal(data, &m)
-		return &ghError{Status: status, Message: m.Message, Body: string(data)}
-	}
-	return nil
+	var out struct{}
+	return decodeJSON(status, data, &out)
 }
 
 // addSubIssue links childID (the child issue's REST id) under parentNumber via
@@ -305,14 +307,8 @@ func (c *ghClient) addSubIssue(ctx context.Context, repo string, parentNumber, c
 	if err != nil {
 		return err
 	}
-	if status < 200 || status >= 300 {
-		var m struct {
-			Message string `json:"message"`
-		}
-		_ = json.Unmarshal(data, &m)
-		return &ghError{Status: status, Message: m.Message, Body: string(data)}
-	}
-	return nil
+	var out struct{}
+	return decodeJSON(status, data, &out)
 }
 
 // markerRE matches a bleat embedded marker: <!-- bleat:<id> -->.

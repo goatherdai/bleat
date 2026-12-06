@@ -87,19 +87,27 @@ none. NO bd no-op globals.
 | `where` | `{"path","prefix","issue_count"}` |
 | `import <file.jsonl> [--dry-run]` | `{"imported":N,"skipped":N}` — path REQUIRED (no silent stdin); accepts bd export (migration) and bleat export. `--dry-run` parses/validates/normalizes in memory and writes NOTHING, returning `{"dry_run":true,"existing_ids":N,"normalization":{"blocked_by":N,"parent_child":N,"relates_to":N},"skipped":N,"unknown_fields":{"<key>":count},"would_import":N}` (alphabetical). `existing_ids` = input ids already present; those issues are OVERWRITTEN by a real import (same id = replace, no merge). `unknown_fields` counts preserved-Extra key occurrences across input issues. Works on an initialized store; uninitialized tree exits 3 |
 | `export [file]` | bleat JSONL to the positional path (or `--output`, else stdout): stored fields + preserved unknowns only, no derived |
-| `github push [--dry-run] [--repo owner/name]` | one-way mirror of every issue to GitHub. `--repo` overrides the default parsed from `git remote get-url origin`; auth is `GITHUB_TOKEN`/`GH_TOKEN` (absent → exit 1). `--dry-run` computes the SAME plan the push applies and writes NOTHING (no GitHub writes, no local store writes): `{"dry_run":true,"repo","would_create","would_update","would_skip","would_comment","actions":[{"id","action":"create"\|"update"\|"skip","reason","remote_number"?,"remote_url"?}],"warnings":[]}` (alphabetical). Apply: `{"repo","created","updated","skipped","comments_created","results":[{"id","action":"created"\|"updated"\|"skipped","remote_number"?,"remote_url"?,"comments_created"?}],"warnings":[]}` (alphabetical); per-issue `external_ref` + `metadata.sync` are saved as progress so an aborted push is resume-safe |
+| `github push [--dry-run] [--repo owner/name]` | one-way mirror of every issue to GitHub. `--repo` overrides the default parsed from `git remote get-url origin`; auth is `GITHUB_TOKEN`/`GH_TOKEN` (absent → exit 1). `--dry-run` computes the SAME plan the push applies and writes NOTHING (no GitHub writes, no local store writes): `{"dry_run":true,"repo","repo_source","would_create","would_update","would_skip","would_comment","actions":[{"id","action":"create"\|"update"\|"skip","reason","remote_number"?,"remote_url"?,"comments"?}],"warnings":[]}` (alphabetical). Apply: `{"repo","repo_source","created","updated","skipped","comments_created","results":[{"id","action":"created"\|"updated"\|"skipped","remote_number"?,"remote_url"?,"comments_created"?}],"warnings":[]}` (alphabetical); per-issue `external_ref` + `metadata.sync` are saved as progress so an aborted push is resume-safe |
 | `version` | text: `bleat version 0.1.0` |
 
 `github push` details: `repo_source` names where the repository came from
 (`flag --repo`, or `git remote` from the store root / working dir); the default
 repo is derived from the store's repository root (parent of `.issues/`) first,
-the working dir last. Dry-run action objects carry `comments` — the pending
+the working dir last. When neither `--repo` nor a `git remote origin` is
+available the command exits 1 with
+`Error: no --repo given and no git remote origin found (pass --repo owner/name)`.
+Dry-run action objects carry `comments` — the pending
 comment count for that issue. An issue's missing comments are folded into the
 sync decision: a comment added after a push promotes the issue from skip to
 update (so dry-run reports `would_update`/`would_comment` for it). The sync
 bookmark (`metadata.sync`) is advanced only once the content write, the
 close-PATCH (for closed issues) and all comment POSTs are confirmed; a partial
-success stores an empty hash so the next run retries the missing writes.
+success stores an empty hash so the next run retries the missing writes. A
+degraded run (a comment fetch failed) likewise stores an empty hash so the
+deferred comments reconcile on the next run. `BLEAT_GITHUB_API_BASE` overrides
+the REST base URL (default `https://api.github.com`); it is a **test-only seam**
+and is never set in production. In human-readable mode the result summary line
+goes to **stdout** and warnings to **stderr**.
 
 Not initialized: exit 3, stderr `Error: no bleat store found` + hint
 (`bleat init`, `BLEAT_DIR`). Unknown verb/flags: exit 2.
