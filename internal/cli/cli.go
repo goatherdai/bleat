@@ -5,13 +5,87 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"regexp"
+	"runtime/debug"
 	"strconv"
+	"strings"
 
 	"github.com/goatherdai/bleat/internal/store"
 )
 
-// Version is bleat's own version string.
-const Version = "bleat version 0.1.0"
+// defaultVersion is the compiled-in version. A release build overrides the
+// version variable below via -ldflags -X, and `go install ...@vX.Y.Z` users get
+// the module version from build info (see installedVersion).
+const defaultVersion = "0.1.0"
+
+// version, commit and date are stamped into release binaries at build time
+// with -ldflags -X. version's empty default is an explicit "not stamped"
+// sentinel: effectiveVersion falls back to defaultVersion, so a working-tree
+// build prints exactly "bleat version 0.1.0" while a release build prints the
+// v-less tag it stamps in.
+var (
+	version = ""
+	commit  = "none"
+	date    = "unknown"
+
+	// moduleVersion reports the version the go tool embedded; it is a variable
+	// so tests can exercise the build-info fallback deterministically.
+	moduleVersion = installedVersion
+)
+
+// installedVersion returns the module version the go tool embedded when the
+// binary was built with `go install github.com/goatherdai/bleat/cmd/bleat@vX`
+// — a release tag read from build info. It returns "" for a working-tree build
+// (Main.Version is "(devel)" or a v0.0.0- pseudo-version), so a devel build
+// keeps the compiled default and never claims a release version.
+func installedVersion() string {
+	info, ok := debug.ReadBuildInfo()
+	if !ok {
+		return ""
+	}
+	return moduleVersionFrom(info.Main.Version)
+}
+
+// pseudoVersionRE matches the timestamp+revision suffix every Go pseudo-version
+// ends with: -<yyyymmddhhmmss>-<12-hex> for a pre-tag build (v0.0.0-...,
+// vX.Y.Z-0....) and -0.<yyyymmddhhmmss>-<12-hex> for a post-tag build
+// (vX.Y.(Z+1)-0...., from `go install ...@main/@sha`). A real release tag has
+// no such suffix.
+var pseudoVersionRE = regexp.MustCompile(`[.\-][0-9]{14}-[0-9a-f]{12}$`)
+
+// moduleVersionFrom normalizes a build-info Main.Version: "" for devel and for
+// any pseudo-version (pre- or post-tag), and the v-less tag for a real module
+// release.
+func moduleVersionFrom(mv string) string {
+	if mv == "" || mv == "(devel)" || pseudoVersionRE.MatchString(mv) {
+		return ""
+	}
+	return strings.TrimPrefix(mv, "v")
+}
+
+// effectiveVersion resolves the version to print: an explicit -ldflags stamp
+// wins; otherwise a real module version from build info; otherwise the
+// compiled default.
+func effectiveVersion() string {
+	if version != "" {
+		return version
+	}
+	if mv := moduleVersion(); mv != "" {
+		return mv
+	}
+	return defaultVersion
+}
+
+// versionString is the human-readable version line. The default (unstamped)
+// build prints "bleat version 0.1.0"; a release build appends the commit and
+// build date once they are stamped in.
+func versionString() string {
+	s := "bleat version " + effectiveVersion()
+	if commit != "none" || date != "unknown" {
+		s += " (" + commit + " " + date + ")"
+	}
+	return s
+}
 
 // Env is the process environment a command runs against.
 type Env struct {
@@ -70,7 +144,7 @@ func Run(args []string, env *Env) int {
 			env.usage()
 			return 0
 		case f.truthy("version"):
-			fmt.Fprintln(env.Stdout, Version)
+			fmt.Fprintln(env.Stdout, versionString())
 			return 0
 		default:
 			env.usage()
@@ -82,7 +156,7 @@ func Run(args []string, env *Env) int {
 
 	switch verb {
 	case "version", "--version":
-		fmt.Fprintln(env.Stdout, Version)
+		fmt.Fprintln(env.Stdout, versionString())
 		return 0
 	case "help", "-h", "--help":
 		env.usage()

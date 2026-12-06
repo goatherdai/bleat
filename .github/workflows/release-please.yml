@@ -1,0 +1,161 @@
+name: release-please
+
+on:
+  push:
+    branches: [main]
+  # Rebuild the assets of an existing release (e.g. after a failed upload).
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing release tag to rebuild assets for (e.g. v0.2.0)'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+
+jobs:
+  release-please:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    outputs:
+      release_created: ${{ steps.release.outputs.release_created }}
+      tag_name: ${{ steps.release.outputs.tag_name }}
+    steps:
+      - id: release
+        uses: googleapis/release-please-action@v5
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
+  build:
+    needs: release-please
+    # Run for a freshly created release, or for a manual dispatch rebuild.
+    if: always() && (needs.release-please.outputs.release_created == 'true' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { goos: darwin, goarch: arm64 }
+          - { goos: darwin, goarch: amd64 }
+          - { goos: linux, goarch: amd64 }
+          - { goos: linux, goarch: arm64 }
+          - { goos: windows, goarch: amd64 }
+          - { goos: windows, goarch: arm64 }
+    steps:
+      # Resolve the release tag ONCE into $TAG_NAME and fail loudly if empty.
+      # Never fall back to github.ref_name: on a push that is "main", which
+      # would silently stamp binaries "main".
+      - name: Resolve release tag
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+          RP_TAG: ${{ needs.release-please.outputs.tag_name }}
+        run: |
+          set -euo pipefail
+          TAG_NAME="${INPUT_TAG:-${RP_TAG:-}}"
+          test -n "$TAG_NAME" || { echo "::error::could not resolve a release tag"; exit 1; }
+          echo "TAG_NAME=$TAG_NAME" >> "$GITHUB_ENV"
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.sha }}
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.24'
+          cache: true
+
+      - name: Build ${{ matrix.goos }}/${{ matrix.goarch }}
+        env:
+          GOOS: ${{ matrix.goos }}
+          GOARCH: ${{ matrix.goarch }}
+          CGO_ENABLED: '0'
+        run: |
+          set -euo pipefail
+          test -n "$TAG_NAME" || { echo "::error::TAG_NAME is unset"; exit 1; }
+          ext=""
+          if [ "${GOOS}" = "windows" ]; then ext=".exe"; fi
+          out="dist/bleat-${GOOS}-${GOARCH}${ext}"
+          # Stamp the v-less tag so the binary prints "bleat version 0.2.0",
+          # matching docs/API.md (which documents the bare version).
+          ldflags="-s -w \
+            -X github.com/goatherdai/bleat/internal/cli.version=${TAG_NAME#v} \
+            -X github.com/goatherdai/bleat/internal/cli.commit=$(git rev-parse --short=7 HEAD) \
+            -X github.com/goatherdai/bleat/internal/cli.date=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          mkdir -p dist
+          go build -trimpath -ldflags "$ldflags" -o "$out" ./cmd/bleat
+          ls -l "$out"
+          # Assert the -X targets still exist: a cross-compiled binary cannot
+          # run on the runner, but `go tool nm` reads any GOOS. This fails loudly
+          # if the stamped variable is renamed, instead of shipping a release
+          # binary that silently prints the default version.
+          go tool nm "$out" | grep -q 'internal/cli\.version' \
+            || { echo "::error::ldflags symbol internal/cli.version missing from $out"; exit 1; }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bleat-${{ matrix.goos }}-${{ matrix.goarch }}
+          path: dist/*
+          if-no-files-found: error
+
+  upload:
+    needs: [release-please, build]
+    if: always() && needs.build.result == 'success'
+    runs-on: ubuntu-latest
+    env:
+      # gh resolves the repo from cwd's git remote or GH_REPO. The checkout
+      # below provides the remote; GH_REPO is the belt-and-suspenders backstop.
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Resolve release tag
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+          RP_TAG: ${{ needs.release-please.outputs.tag_name }}
+        run: |
+          set -euo pipefail
+          TAG_NAME="${INPUT_TAG:-${RP_TAG:-}}"
+          test -n "$TAG_NAME" || { echo "::error::could not resolve a release tag"; exit 1; }
+          echo "TAG_NAME=$TAG_NAME" >> "$GITHUB_ENV"
+
+      - name: Download all build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Checksums
+        working-directory: dist
+        run: sha256sum bleat-* > checksums.txt
+
+      - name: Upload assets to release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -n "$TAG_NAME" || { echo "::error::TAG_NAME is unset"; exit 1; }
+          gh release upload "$TAG_NAME" dist/bleat-* dist/checksums.txt --clobber
+
+      # A silently empty release page is the failure this prevents: the build
+      # succeeded but the assets never reached the release.
+      - name: Verify every built asset is attached
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -n "$TAG_NAME" || { echo "::error::TAG_NAME is unset"; exit 1; }
+          expected="$(cd dist && { ls bleat-*; echo checksums.txt; } | sort)"
+          # `|| true` keeps the friendly diff below reachable under pipefail when
+          # no assets are attached yet (grep exits 1 on empty input).
+          attached="$(gh release view "$TAG_NAME" --json assets --jq '.assets[].name' | grep -E '^(bleat-|checksums\.txt$)' | sort || true)"
+          echo "Expected assets:"; echo "$expected"
+          echo "Attached assets:"; echo "$attached"
+          if ! diff <(echo "$expected") <(echo "$attached"); then
+            echo "::error::release $TAG_NAME is missing one or more built assets"
+            exit 1
+          fi

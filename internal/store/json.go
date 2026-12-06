@@ -228,9 +228,7 @@ func storedKV(i *Issue, withType, pretty bool) []kv {
 		o = addKV(o, "estimated_minutes", jsonInt(*i.EstimatedMinutes), true)
 	}
 	o = addKV(o, "metadata", metaKV(i.Metadata), len(i.Metadata) > 0)
-	for _, e := range extraKV(i.Extra) {
-		o = append(o, e)
-	}
+	o = append(o, extraKV(i.Extra)...)
 	return o
 }
 

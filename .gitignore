@@ -5,3 +5,7 @@
 .beads-credential-key
 .beads/proxieddb/
 *.gate.lock*
+
+# Local build and release outputs (CI builds and release dry-runs)
+/bleat
+/dist/

@@ -327,14 +327,6 @@ func textArg(operands []string, from int) string {
 	return strings.TrimSpace(strings.Join(operands[from:], " "))
 }
 
-func atoiOr(s string, def int) int {
-	n, err := strconv.Atoi(strings.TrimSpace(s))
-	if err != nil {
-		return def
-	}
-	return n
-}
-
 // limitFrom parses the shared --limit flag: absent → (0,false,nil); present 0
 // means unlimited; a non-numeric or negative value is an error the caller maps
 // to exit 2. One parser so every verb agrees on the contract.
