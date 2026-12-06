@@ -1,0 +1,11 @@
+{
+  "id": "bleat-772t",
+  "title": "Dedup CLI↔facade verb policy: parseDepSpec, Update mirror, default-status sets, stateChangeJSON",
+  "description": "Panel residuals (M6 r2, non-blocking warns): depSpec/parseDepSpec in create.go is a near-verbatim second copy of internal/cli/verbs.go:40/47 coupled only by prose; facade Update mirrors cmdUpdate message-for-message; default-status sets duplicated (cli filterFrom vs facade DefaultListFilter/DefaultReadyFilter); stateChangeJSON in tools_issue.go is a third spelling of renderStateChange. Only the ready cap + limit validation are genuinely shared so far. FIX SHAPE: hoist the dep-spec parser, validation wording, and post-mutation render into facade leaves and have cli delegate (cmdReady→CapReady is the proven pattern), or add cross-spelling drift tests. Also: Index.ListReady retains a live Filter.Limit truncation branch both surfaces bypass — document or remove the invariant hazard.",
+  "status": "open",
+  "priority": 2,
+  "issue_type": "task",
+  "created_at": "2026-12-06T20:59:37.870581618Z",
+  "created_by": "greg",
+  "updated_at": "2026-12-06T20:59:37.870581618Z"
+}

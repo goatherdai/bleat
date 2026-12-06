@@ -3,11 +3,9 @@ package cli
 import (
 	"time"
 
+	"github.com/goatherdai/bleat"
 	"github.com/goatherdai/bleat/internal/store"
 )
-
-// searchDefaultLimit is bleat's silent default for search: 50 rows, no hint.
-const searchDefaultLimit = 50
 
 // cmdSearch: substring match over TITLE and ID, every status by default.
 func (e *Env) cmdSearch(f *flags, operands []string) int {
@@ -24,7 +22,7 @@ func (e *Env) cmdSearch(f *flags, operands []string) int {
 		Labels:   f.all("labels"),
 		Sort:     f.last("sort"),
 	}
-	limit := searchDefaultLimit
+	limit := bleat.SearchDefaultLimit // silent default: 50 rows, no hint
 	val, present, err := limitFrom(f)
 	if err != nil {
 		return e.usagef("%v", err)

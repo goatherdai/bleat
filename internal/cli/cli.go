@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/goatherdai/bleat"
 	"github.com/goatherdai/bleat/internal/store"
 )
 
@@ -91,10 +92,13 @@ func versionString() string {
 type Env struct {
 	Stdout io.Writer
 	Stderr io.Writer
-	Cwd    string
-	Actor  string
-	Store  *store.Store
-	json   bool
+	// Stdin is the process input channel; the mcp verb serves the protocol
+	// over it (nil means os.Stdin). Other verbs read stdin via os.Stdin.
+	Stdin io.Reader
+	Cwd   string
+	Actor string
+	Store *store.Store
+	json  bool
 }
 
 // DefaultEnv builds an Env from the real process.
@@ -107,7 +111,7 @@ func DefaultEnv() *Env {
 	if actor == "" {
 		actor = "unknown"
 	}
-	return &Env{Stdout: os.Stdout, Stderr: os.Stderr, Cwd: cwd, Actor: actor}
+	return &Env{Stdout: os.Stdout, Stderr: os.Stderr, Stdin: os.Stdin, Cwd: cwd, Actor: actor}
 }
 
 // Run dispatches one command line and returns the process exit code:
@@ -218,6 +222,7 @@ var commands = map[string]command{
 	"prime":    {func(e *Env, _ *flags, _ []string) int { return e.cmdPrime() }, true},
 	"doctor":   {func(e *Env, f *flags, _ []string) int { return e.cmdDoctor(f) }, true},
 	"github":   {func(e *Env, f *flags, ops []string) int { return e.cmdGithub(f, ops) }, true},
+	"mcp":      {func(e *Env, f *flags, _ []string) int { return e.cmdMCP(f) }, false},
 }
 
 func (e *Env) usage() {
@@ -238,12 +243,13 @@ func (e *Env) usage() {
 	fmt.Fprintln(e.Stderr, "  prime | doctor | stats | where | version")
 	fmt.Fprintln(e.Stderr, "  github push [--dry-run] [--repo=o/n]  mirror issues to GitHub")
 	fmt.Fprintln(e.Stderr, "  import <file.jsonl> | export [file]  JSONL interchange")
+	fmt.Fprintln(e.Stderr, "  mcp                                  MCP server over stdio")
 }
 
 // notInitialized is the not-initialized contract: exit 3, this stderr.
 func (e *Env) notInitialized() int {
-	fmt.Fprintln(e.Stderr, "Error: no bleat store found")
-	fmt.Fprintln(e.Stderr, "Hint: run 'bleat init' to create .issues/, or set BLEAT_DIR to point at it")
+	fmt.Fprintln(e.Stderr, "Error: "+bleat.ErrNotInitialized.Error())
+	fmt.Fprintf(e.Stderr, "Hint: %s\n", bleat.NotInitializedHint)
 	return 3
 }
 

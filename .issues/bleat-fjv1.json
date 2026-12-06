@@ -1,0 +1,23 @@
+{
+  "id": "bleat-fjv1",
+  "title": "Public facade: curated root package for library embedding (clean layering)",
+  "description": "Owner decision 2026-12-06: build for future yaah embedding (\"batteries-included\") while consuming bleat from yaah ONLY via MCP/CLI for now. Keep internal/ private; add a CURATED public facade at the module root (package bleat, import github.com/goatherdai/bleat) wrapping internal/store.\n\nDesign: thin wrapper Store struct over *store.Store (no wholesale promotion); data types as ALIASES (type Issue = store.Issue) to preserve the one-schema contract; expose envelope rendering so external consumers get the pinned deterministic JSON; stdlib-only (no new deps). Cover lifecycle (Discover/Init), issue ops, queries (list/ready/blocked/search/stats), state (claim/close/reopen), comments/notes, memories, doctor. Service-level conveniences that live in cli today (dep achieved-semantics, filters) may be added in the MCP milestone as the facade's first consumer dogfoods it.\n\nAcceptance: facade package + tests exercising it WITHOUT importing internal/*; internal/cli and internal/store untouched (except genuinely-missing tiny exported helpers, reported); DESIGN.md layering/embedding section; build+test+gofmt green.",
+  "status": "closed",
+  "priority": 1,
+  "issue_type": "feature",
+  "assignee": "greg",
+  "created_at": "2026-12-06T20:12:07.998469470Z",
+  "created_by": "greg",
+  "updated_at": "2026-12-06T20:26:57.610797055Z",
+  "started_at": "2026-12-06T20:12:08.029710590Z",
+  "closed_at": "2026-12-06T20:26:57.610797055Z",
+  "close_reason": "Facade implemented, panel+reviewer verified, host gates green; landed uncommitted pending owner commit approval",
+  "comments": [
+    {
+      "id": "bf6a4820-6db5-4738-90a4-ab9aa09e96d4",
+      "author": "greg",
+      "text": "Facade LANDED (uncommitted, commit owner-gated) + verified. Loop: developer proposal -> review_panel PASS (0 errors, 3 warns) -> repair round (qwen override; deepseek 402 Insufficient Balance killed the continue) -> independent reviewer PASS (all 11 repairs verified, staticcheck clean) -> host gates green (build/vet/full test incl internal/cli). Post-apply panel refused: consume-once. Owner directive adopted: review_panel BEFORE apply for large diffs. Surface: root package bleat — curated Store wrapper, type aliases (additive-only public contract), 20 forwarded renderers, StoredBytes/ExportBytes, stdlib-only. 18 root tests. MCP gaps enumerated for bleat-tixv: Create composition, dep achieved-semantics, Filter construction, default-limit policy, where assembly, version leaf.",
+      "created_at": "2026-12-06T20:26:57.605421840Z"
+    }
+  ]
+}

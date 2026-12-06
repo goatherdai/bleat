@@ -1,0 +1,31 @@
+{
+  "id": "bleat-tixv",
+  "title": "M6: native MCP server — bleat mcp subcommand (official Go SDK v1.3.0, stdio, in-process via facade)",
+  "description": "Owner decisions 2026-12-06: native MCP server for bleat. (1) Official SDK if practical -> PIN github.com/modelcontextprotocol/go-sdk v1.3.0: its go 1.23 floor fits bleat's go 1.24 directive; v1.4+ requires go 1.24/1.25 and 9-11 deps. Document pin rationale + upgrade path (raise go floor -> latest SDK). (2) SINGLE BINARY: `bleat mcp` subcommand, stdio transport. (3) IN-PROCESS via the public facade (no shell-out) — the retired beads-mcp BEADS_PATH path stays dead.\n\nSurface v1 (~20 tools mirroring the verb contract): create/show/list/ready/blocked/update/claim/close/reopen/dep/comment/comments/note/stats/search/remember/recall/memories/forget/doctor/where. CLI-only for v1: init/import/export/github push/prime. Tool output = the same deterministic envelopes as the CLI (one-schema contract); serialize store access with a mutex; map ErrNotInitialized and validation failures to tool errors with hints.\n\nAcceptance: SDK v1.3.0 pinned; `bleat mcp` serves stdio; parity tests prove MCP tool output == CLI envelope for the same operations (in-memory transport); error-path tests; README usage + yaah config example; DESIGN.md MCP section; docs/MCP.md tool reference; build+test+gofmt green. Depends on the facade issue.",
+  "status": "closed",
+  "priority": 1,
+  "issue_type": "feature",
+  "assignee": "greg",
+  "created_at": "2026-12-06T20:12:08.005836081Z",
+  "created_by": "greg",
+  "updated_at": "2026-12-06T21:18:30.312190752Z",
+  "started_at": "2026-12-06T20:26:57.617388514Z",
+  "closed_at": "2026-12-06T21:18:30.312190752Z",
+  "close_reason": "M6 implemented, 4 panel rounds + live-smoke defect fix, host gates green; landed uncommitted pending owner commit approval",
+  "dependencies": [
+    {
+      "created_at": "2026-12-06T20:12:08.024215874Z",
+      "created_by": "greg",
+      "depends_on_id": "bleat-fjv1",
+      "type": "blocks"
+    }
+  ],
+  "comments": [
+    {
+      "id": "834b5e2b-7e76-4da9-84f5-6a919b897d39",
+      "author": "greg",
+      "text": "M6 COMPLETE + host-verified (uncommitted, commit owner-gated). Loop: developer (qwen override; deepseek 402 mid-session) -> capture pollution (seeded GOMODCACHE swept into seal, 1MiB cap; harness defect yaah-2sxa) -> cleanup re-seal -> panel r2 PASS 0err/11findings -> repair -> panel r3 FAIL (chmod-0555 test fails open on Windows CI + root; docs exit-3 blanket false for mcp) -> bounded repair (skip guards + docs + sentinel single-home) -> panel r4 PASS (1 warn ready-hint two-homes -> rides bleat-772t) -> apply -> HOST defect via live smoke: data-then-EOF exits 1 (SDK flattens EOF behind internal WireError -32004; errors.Is(io.EOF) false; earlier EOF test used the bare-EOF seam) -> bounded fix: clean-disconnect classifier + falsification-verified regression tests (fail 5/5 pre, pass 5/5 post) -> apply -> host gates ALL GREEN (build/vet/full suite incl cli) + live smoke both shapes exit 0, stdout pure protocol, stats tool call byte-parity with CLI vs live repo store. 21 tools, SDK v1.3.0 pinned, facade extended (Create/Update/AddDep/RemoveDep/query policy/NotInitializedHint), cli cmdReady+cmdSearch route facade caps. Follow-ons: bleat-772t (policy dedup incl ready-hint), bleat-9gcw (+dirty version RE). Harness: yaah-2sxa, yaah-npxx, yaah-186x.",
+      "created_at": "2026-12-06T21:18:30.306336255Z"
+    }
+  ]
+}

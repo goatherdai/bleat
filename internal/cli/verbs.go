@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/goatherdai/bleat"
 	"github.com/goatherdai/bleat/internal/store"
 )
 
@@ -259,17 +260,16 @@ func (e *Env) cmdReady(f *flags) int {
 	if err != nil {
 		return e.usagef("%v", err)
 	}
-	limit, capped := 100, true
+	// The cap is the facade's ONE shared predicate (bleat.CapReady, fed by
+	// bleat.ReadyDefaultLimit): an explicit 0 lifts it, exactly like the
+	// old capped flag. limitFrom above keeps the CLI's flag-worded error.
+	limit := bleat.ReadyDefaultLimit
 	if present {
-		capped = val > 0
 		limit = val
 	}
 	flt.Limit = 0
 	all := ix.ListReady(flt)
-	shown := all
-	if capped && len(shown) > limit {
-		shown = shown[:limit]
-	}
+	shown := bleat.CapReady(all, limit)
 	if len(shown) < len(all) {
 		fmt.Fprintf(e.Stderr, "Showing %d of %d ready issues. Use --limit 0 for all.\n", len(shown), len(all))
 	}
