@@ -56,8 +56,15 @@ var pseudoVersionRE = regexp.MustCompile(`[.\-][0-9]{14}-[0-9a-f]{12}$`)
 
 // moduleVersionFrom normalizes a build-info Main.Version: "" for devel and for
 // any pseudo-version (pre- or post-tag), and the v-less tag for a real module
-// release.
+// release. Go build metadata (+dirty for an unclean tree, +incompatible for a
+// v2+ module without a go.mod) is not part of the version identity, so it is
+// stripped before matching: pseudoVersionRE is $-anchored, and a +suffix would
+// otherwise hide the timestamp+revision tail and let a pseudo-version leak
+// through as a release tag (bleat-9gcw).
 func moduleVersionFrom(mv string) string {
+	if i := strings.IndexByte(mv, '+'); i >= 0 {
+		mv = mv[:i]
+	}
 	if mv == "" || mv == "(devel)" || pseudoVersionRE.MatchString(mv) {
 		return ""
 	}
