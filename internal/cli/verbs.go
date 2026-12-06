@@ -1,0 +1,324 @@
+package cli
+
+import (
+	"fmt"
+	"os"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/goatherdai/billy/internal/store"
+)
+
+func (e *Env) cmdInit(f *flags, operands []string) int {
+	dir := f.last("dir")
+	if dir == "" {
+		dir = store.DefaultDir(e.Cwd)
+	}
+	prefix := f.last("prefix")
+	if prefix == "" && len(operands) > 0 {
+		prefix = operands[0]
+	}
+	st, err := store.Init(dir, prefix)
+	if err != nil {
+		return e.fail(err)
+	}
+	cfg, err := st.Config()
+	if err != nil {
+		return e.fail(err)
+	}
+	if e.json {
+		e.printJSON(store.StatsJSON(store.Stats{}))
+	}
+	fmt.Fprintf(e.Stdout, "Initialized billy database at %s (prefix: %s)\n", st.Dir, cfg.Prefix)
+	return 0
+}
+
+// depSpec is one parsed --deps entry.
+type depSpec struct {
+	id       string
+	typ      string
+	explicit bool // the raw spec carried an explicit "type:" prefix
+	reverse  bool // "blocks:<id>" means <id> depends on the new issue
+}
+
+func parseDepSpec(raw string) depSpec {
+	spec := depSpec{id: strings.TrimSpace(raw), typ: store.DepBlocks}
+	if spec.id == "" {
+		return spec
+	}
+	if k, v, ok := strings.Cut(spec.id, ":"); ok {
+		spec.explicit = true
+		spec.typ = strings.ToLower(strings.TrimSpace(k))
+		spec.id = strings.TrimSpace(v)
+	}
+	if !spec.explicit {
+		// A bare id means "the NEW issue depends on this one".
+		spec.typ = store.DepBlocks
+		return spec
+	}
+	switch spec.typ {
+	case "blocks":
+		spec.reverse = true
+	case "", "blocked-by", "blocked_by", "depends-on", "depends_on", "depends":
+		spec.typ = store.DepBlocks
+	}
+	spec.typ = store.NormalizeDepType(spec.typ)
+	return spec
+}
+
+func (e *Env) cmdCreate(f *flags, operands []string) int {
+	title := f.last("title")
+	if title == "" && len(operands) > 0 {
+		title = operands[0]
+	}
+	if strings.TrimSpace(title) == "" {
+		return e.failf("title required (--title=<text>)")
+	}
+	cfg, err := e.Store.Config()
+	if err != nil {
+		return e.fail(err)
+	}
+	prio, err := parseIntFlag(f, "priority")
+	if err != nil {
+		return e.fail(err)
+	}
+	providedID := strings.TrimSpace(f.last("id"))
+	// Validate EVERY --deps target before any write so create is all-or-nothing:
+	// a dangling edge must error, never be written.
+	var forward, reverse []depSpec
+	for _, raw := range f.all("deps") {
+		spec := parseDepSpec(raw)
+		if spec.id == "" || spec.id == providedID {
+			continue
+		}
+		if !e.Store.Exists(spec.id) {
+			return e.failf("unknown dependency target: %s", spec.id)
+		}
+		if spec.reverse {
+			reverse = append(reverse, spec)
+		} else {
+			forward = append(forward, spec)
+		}
+	}
+	id := providedID
+	reserved := false
+	if id == "" {
+		id, err = e.Store.NewID(cfg.Prefix)
+		if err != nil {
+			return e.fail(err)
+		}
+		reserved = true
+	} else if e.Store.Exists(id) {
+		return e.failf("issue %s already exists", id)
+	}
+	now := time.Now()
+	iss := &store.Issue{
+		ID:          id,
+		Title:       title,
+		Description: f.last("description"),
+		Design:      f.last("design"),
+		Acceptance:  f.last("acceptance"),
+		Status:      store.StatusOpen,
+		Priority:    2,
+		IssueType:   "task",
+		Assignee:    f.last("assignee"),
+		Owner:       f.last("owner"),
+		ExternalRef: f.last("external-ref"),
+		CreatedAt:   store.NewT(now),
+		CreatedBy:   e.Actor,
+		UpdatedAt:   store.NewT(now),
+		Labels:      store.NormalizeLabels(f.all("labels")),
+	}
+	if prio != nil {
+		iss.Priority = *prio
+	}
+	if t := f.last("type"); t != "" {
+		iss.IssueType = t
+	}
+	for _, spec := range forward {
+		iss.AddDependency(store.Dependency{
+			DependsOnID: spec.id,
+			Type:        spec.typ,
+			CreatedAt:   store.NewT(now),
+			CreatedBy:   e.Actor,
+		})
+	}
+	rollback := func() {
+		if reserved {
+			_ = os.Remove(e.Store.Path(id))
+		}
+	}
+	if err := e.Store.Save(iss); err != nil {
+		rollback()
+		return e.fail(err)
+	}
+	for _, spec := range reverse {
+		other, ok := e.load(spec.id)
+		if !ok {
+			rollback()
+			return 1
+		}
+		if other.AddDependency(store.Dependency{
+			DependsOnID: id,
+			Type:        store.DepBlocks,
+			CreatedAt:   store.NewT(now),
+			CreatedBy:   e.Actor,
+		}) {
+			if err := e.Store.Save(other); err != nil {
+				rollback()
+				return e.fail(err)
+			}
+		}
+	}
+	if e.json {
+		e.printJSON(store.CreateJSON(iss))
+		return 0
+	}
+	fmt.Fprintf(e.Stdout, "%s\n", iss.ID)
+	return 0
+}
+
+func (e *Env) cmdShow(f *flags, operands []string) int {
+	if !e.needOperands(operands, 1, "show") {
+		return 1
+	}
+	ix, ok := e.index()
+	if !ok {
+		return 1
+	}
+	var out []*store.Issue
+	for _, raw := range operands {
+		for _, id := range strings.Split(raw, ",") {
+			id = strings.TrimSpace(id)
+			if id == "" {
+				continue
+			}
+			i, found := ix.Get(id)
+			if !found {
+				return e.failf("issue not found: %s", id)
+			}
+			out = append(out, i)
+		}
+	}
+	opt := store.ArrayOpts{Counts: true, Revision: true, Enrich: true}
+	if e.json {
+		e.printJSON(store.IssuesJSON(out, ix, opt))
+		return 0
+	}
+	for _, i := range out {
+		printIssueLine(e, i)
+		if i.Description != "" {
+			fmt.Fprintf(e.Stdout, "  %s\n", i.Description)
+		}
+		for _, d := range i.Dependencies {
+			fmt.Fprintf(e.Stdout, "  %s: %s\n", d.Type, d.DependsOnID)
+		}
+	}
+	return 0
+}
+
+func (e *Env) cmdList(f *flags) int {
+	ix, ok := e.index()
+	if !ok {
+		return 1
+	}
+	flt, err := e.filterFrom(f, false)
+	if err != nil {
+		return e.fail(err)
+	}
+	issues := ix.List(flt)
+	if e.json {
+		e.printJSON(store.IssuesJSON(issues, ix, store.ArrayOpts{Counts: true}))
+		return 0
+	}
+	for _, i := range issues {
+		printIssueLine(e, i)
+	}
+	return 0
+}
+
+func (e *Env) cmdReady(f *flags) int {
+	ix, ok := e.index()
+	if !ok {
+		return 1
+	}
+	flt, err := e.filterFrom(f, true)
+	if err != nil {
+		return e.fail(err)
+	}
+	// bd's ready defaults to a 100-issue cap; --limit 0 lifts it. Route through
+	// the same List path as `list` (sort + limit) restricted to the ready set.
+	limit, capped := readyLimit(f)
+	flt.Limit = 0
+	all := ix.ListReady(flt)
+	shown := all
+	if capped && limit > 0 && len(shown) > limit {
+		shown = shown[:limit]
+	}
+	if len(shown) < len(all) {
+		fmt.Fprintf(e.Stderr, "Showing %d of %d ready issues. Use --limit 0 for all, or --limit N to raise the cap.\n", len(shown), len(all))
+	}
+	if e.json {
+		e.printJSON(store.IssuesJSON(shown, ix, store.ArrayOpts{Counts: true}))
+		return 0
+	}
+	for _, i := range shown {
+		printIssueLine(e, i)
+	}
+	return 0
+}
+
+// readyLimit resolves the ready cap: an absent --limit means the bd default of
+// 100; --limit 0 (or an invalid value) means unlimited.
+func readyLimit(f *flags) (int, bool) {
+	raw := f.last("limit")
+	if raw == "" {
+		return 100, true
+	}
+	n, err := strconv.Atoi(strings.TrimSpace(raw))
+	if err != nil || n <= 0 {
+		return 0, false
+	}
+	return n, true
+}
+
+func (e *Env) cmdBlocked(f *flags) int {
+	ix, ok := e.index()
+	if !ok {
+		return 1
+	}
+	issues := ix.Blocked()
+	if e.json {
+		e.printJSON(store.IssuesJSON(issues, ix, store.ArrayOpts{BlockedBy: true}))
+		return 0
+	}
+	for _, i := range issues {
+		fmt.Fprintf(e.Stdout, "%s  %s  blocked by %s\n", i.ID, i.Title, strings.Join(ix.Blockers(i.ID), ","))
+	}
+	return 0
+}
+
+// idArg returns operands[0] trimmed, or "" when absent.
+func idArg(operands []string) string {
+	if len(operands) == 0 {
+		return ""
+	}
+	return strings.TrimSpace(operands[0])
+}
+
+// textArg joins the remaining operands as free text.
+func textArg(operands []string, from int) string {
+	if len(operands) <= from {
+		return ""
+	}
+	return strings.TrimSpace(strings.Join(operands[from:], " "))
+}
+
+func atoiOr(s string, def int) int {
+	n, err := strconv.Atoi(strings.TrimSpace(s))
+	if err != nil {
+		return def
+	}
+	return n
+}
