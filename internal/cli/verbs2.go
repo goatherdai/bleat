@@ -3,6 +3,7 @@ package cli
 import (
 	"fmt"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/goatherdai/billy/internal/store"
@@ -67,6 +68,12 @@ func (e *Env) cmdUpdate(f *flags, operands []string) int {
 		iss.Priority = *v
 		changed = true
 	}
+	if f.present("title") && strings.TrimSpace(f.last("title")) == "" {
+		return e.failf("title cannot be empty")
+	}
+	// A flag PRESENT with an explicitly empty value clears the field; an absent
+	// flag is untouched. Presence is tracked separately from the value so
+	// --assignee= is a clear, not a silent no-op.
 	for name, dst := range map[string]*string{
 		"assignee":     &iss.Assignee,
 		"title":        &iss.Title,
@@ -75,8 +82,8 @@ func (e *Env) cmdUpdate(f *flags, operands []string) int {
 		"acceptance":   &iss.Acceptance,
 		"external-ref": &iss.ExternalRef,
 	} {
-		if v := f.last(name); v != "" {
-			*dst = v
+		if f.present(name) {
+			*dst = f.last(name)
 			changed = true
 		}
 	}
@@ -159,7 +166,8 @@ func (e *Env) cmdReopen(f *flags, operands []string) int {
 		return 1
 	}
 	if e.json {
-		e.printJSON(store.IssuesJSON([]*store.Issue{iss}, ix, store.ArrayOpts{Counts: true}))
+		// bd's reopen presenter (like close) carries no derived counts.
+		e.printJSON(store.IssuesJSON([]*store.Issue{iss}, ix, store.ArrayOpts{}))
 		return 0
 	}
 	printIssueLine(e, iss)

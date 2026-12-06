@@ -55,11 +55,17 @@ leases/heartbeats, wisps/ephemeral issues, Jira/Linear/etc., editing history rew
 - IDs: `<prefix>-<4+ char random base36>` — no counter file (merge hotspot). Collision
   check against the index at create; retry on collision.
 - Memories (`bd remember`): `.issues/memories/*.json`, **gitignored by default**
-  (sensitive agent context — bd excludes them from export for the same reason);
-  opt-in tracking via config. Decision recorded, revisit at M2.
-- Cache: gitignored `.issues/.index.sqlite` (modernc.org/sqlite + FTS5), rebuilt from
-  files when stale (mtime/hash scan). Files are truth; cache is disposable. `doctor`
-  verifies cache↔files consistency.
+  via a generated `.issues/.gitignore` containing `memories/` (sensitive agent
+  context). Decision FINALIZED (wave B): config `"track_memories": true` opts
+  in; `init --track-memories` omits the ignore line. Setting the config AFTER
+  init does NOT remove an already-written `memories/` line — that line must be
+  deleted by hand (doctor WARNs if it is left, so the config never silently
+  lies about memories being committed). remember/recall/memories/forget work
+  regardless of tracking.
+- Cache: **DROPPED for v1.** The spike measured 20-30ms cold full-scan
+  `list`/`ready` on the real 669-issue export, so files are truth and a cache is
+  not needed. No SQLite in v1. FTS remains a possible future FEATURE (a search
+  verb upgrade), never a cache.
 - Claim: assignee+status+started_at in ONE atomic write (atomicfile pattern) with
   optional `--if-digest` CAS. Cross-machine races = git non-fast-forward → pull/rebase/
   retry; file-per-issue makes this trivial.
@@ -69,11 +75,19 @@ leases/heartbeats, wisps/ephemeral issues, Jira/Linear/etc., editing history rew
 Verbs v1: `init`, `create`, `show`, `list`, `ready`, `blocked`, `update` (incl.
 `--claim`), `close`, `reopen`, `dep add|remove|list`, `comment`, `note`, `stats`,
 `search`, `remember`, `recall`, `where`, `prime`, `doctor`, `export`, `import`,
-`github push|status`. Every read verb supports `--json`; exit codes match bd
-(hooks rely on exit 3 = not initialized). Global flags compatible with what
+`github push|status`. Every read verb supports `--json`. Exit codes match bd for
+read verbs: an uninitialised tree exits **1** with empty stdout (exit 3 belongs
+only to `bd hooks run`, never to a read verb). Global flags compatible with what
 `beads-mcp` passes (`--actor`, working-dir handling, `BEADS_*` env equivalents).
 `prime` emits the workflow context block (git-native wording). No interactive
 `edit` verb (skills forbid it anyway).
+
+Verified bd query behaviour (live, bd 1.3.1) that billy mirrors exactly:
+
+- `ready` defaults to **100** rows and prints a stderr hint when truncated.
+- `list` has **no** default cap — bd help's "default 50" is a dead knob.
+- `search` defaults to **50** rows with **silent** truncation (no stderr hint),
+  matches TITLE and ID only, and includes closed issues.
 
 MCP compatibility gate (M2): run the real `beads-mcp` server against `billy` and
 exercise all 15 non-admin tools from a yaah session; admin tools (`validate`,

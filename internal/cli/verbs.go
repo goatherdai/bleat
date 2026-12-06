@@ -19,7 +19,8 @@ func (e *Env) cmdInit(f *flags, operands []string) int {
 	if prefix == "" && len(operands) > 0 {
 		prefix = operands[0]
 	}
-	st, err := store.Init(dir, prefix)
+	trackMemories := f.truthy("track-memories") || f.truthy("track_memories")
+	st, err := store.InitWith(dir, prefix, trackMemories)
 	if err != nil {
 		return e.fail(err)
 	}

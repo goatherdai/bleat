@@ -27,6 +27,8 @@ var ErrNotFound = errors.New("issue not found")
 // Config is .issues/config.json.
 type Config struct {
 	Prefix string `json:"prefix"`
+	// TrackMemories opts memories INTO git; they are gitignored by default.
+	TrackMemories bool `json:"track_memories,omitempty"`
 }
 
 // Store is a file-per-issue database rooted at a .issues directory.
@@ -114,10 +116,43 @@ func validPrefix(p string) bool {
 	return !strings.HasPrefix(p, "-") && !strings.HasSuffix(p, "-")
 }
 
-// Init creates (or reuses) a database directory holding config.json.
-func Init(dir, prefix string) (*Store, error) {
+// gitignoreBytes is the .issues/.gitignore init writes: memories/ is ignored
+// by default (config track_memories opts back in) and the atomic-write temp
+// files are always ignored.
+func gitignoreBytes(trackMemories bool) []byte {
+	var b strings.Builder
+	if !trackMemories {
+		b.WriteString("memories/\n")
+	}
+	b.WriteString(".*.tmp\n")
+	return []byte(b.String())
+}
+
+// Init creates (or reuses) a database directory with memories gitignored.
+func Init(dir, prefix string) (*Store, error) { return InitWith(dir, prefix, false) }
+
+// InitWith creates (or reuses) a database directory: config.json plus the
+// .issues/.gitignore that keeps memories out of git unless trackMemories opts
+// in. An existing .gitignore is never overwritten. A re-init PRESERVES values
+// already on disk unless a flag overrides them — silently flipping config back
+// would detach track_memories from a .gitignore that was already written.
+func InitWith(dir, prefix string, trackMemories bool) (*Store, error) {
+	explicitPrefix := prefix != ""
 	if prefix == "" {
 		prefix = "billy"
+	}
+	s := &Store{Dir: dir}
+	existing, exists, err := s.readConfigIfExists()
+	if err != nil {
+		return nil, err
+	}
+	if exists {
+		if !explicitPrefix && existing.Prefix != "" {
+			prefix = existing.Prefix
+		}
+		if !trackMemories {
+			trackMemories = existing.TrackMemories
+		}
 	}
 	if !validPrefix(prefix) {
 		return nil, fmt.Errorf("invalid prefix %q: use lowercase letters, digits and dashes", prefix)
@@ -125,11 +160,33 @@ func Init(dir, prefix string) (*Store, error) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return nil, err
 	}
-	s := &Store{Dir: dir}
-	if err := s.writeConfig(Config{Prefix: prefix}); err != nil {
+	if err := s.writeConfig(Config{Prefix: prefix, TrackMemories: trackMemories}); err != nil {
 		return nil, err
 	}
+	gi := filepath.Join(dir, GitignoreName)
+	if _, err := os.Stat(gi); errors.Is(err, os.ErrNotExist) {
+		if err := writeFileAtomic(gi, gitignoreBytes(trackMemories)); err != nil {
+			return nil, err
+		}
+	}
 	return s, nil
+}
+
+// readConfigIfExists reads config.json without applying the missing-file
+// default, so callers can tell "absent" from "present with defaults".
+func (s *Store) readConfigIfExists() (Config, bool, error) {
+	b, err := os.ReadFile(filepath.Join(s.Dir, ConfigName))
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return Config{}, false, nil
+		}
+		return Config{}, false, err
+	}
+	var c Config
+	if err := json.Unmarshal(b, &c); err != nil {
+		return Config{}, false, err
+	}
+	return c, true, nil
 }
 
 // writeFileAtomic writes data to path via a same-directory temp file, fsyncs
@@ -174,7 +231,10 @@ func writeFileAtomic(path string, data []byte) error {
 }
 
 func (s *Store) writeConfig(c Config) error {
-	data := []byte("{\n  \"prefix\": " + jsonStr(c.Prefix) + "\n}\n")
+	var o []kv
+	o = addKV(o, "prefix", jsonStr(c.Prefix), true)
+	o = addKV(o, "track_memories", jsonBool(c.TrackMemories), c.TrackMemories)
+	data := []byte(renderObject(o, true, 0) + "\n")
 	return writeFileAtomic(filepath.Join(s.Dir, ConfigName), data)
 }
 

@@ -1,6 +1,7 @@
 package store
 
 import (
+	"bytes"
 	"encoding/json"
 	"sort"
 	"strconv"
@@ -161,7 +162,19 @@ func commentKV(c Comment) []kv {
 	return o
 }
 
-// metaKV renders a metadata object with sorted keys.
+// marshalNoEscape encodes v without HTML escaping, matching jsonStr so metadata
+// values keep literal <, > and & instead of \u003c escapes.
+func marshalNoEscape(v any) ([]byte, error) {
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(v); err != nil {
+		return nil, err
+	}
+	return bytes.TrimRight(buf.Bytes(), "\n"), nil
+}
+
+// metaKV renders a metadata object with sorted keys and no HTML escaping.
 func metaKV(m Meta) string {
 	if len(m) == 0 {
 		return "{}"
@@ -173,13 +186,28 @@ func metaKV(m Meta) string {
 	sort.Strings(keys)
 	var o []kv
 	for _, k := range keys {
-		b, err := json.Marshal(m[k])
+		b, err := marshalNoEscape(m[k])
 		if err != nil {
 			continue
 		}
 		o = append(o, kv{k: k, v: string(b)})
 	}
 	return renderObject(o, false, 0)
+}
+
+// extraKV renders captured unmodeled fields (Issue.Extra) with sorted keys, so
+// the unknown-key tail of a stored file or export is deterministic.
+func extraKV(m map[string]json.RawMessage) []kv {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	var o []kv
+	for _, k := range keys {
+		o = append(o, kv{k: k, v: string(m[k])})
+	}
+	return o
 }
 
 // storedKV is the canonical stored shape: a fixed key order, empty fields
@@ -220,6 +248,9 @@ func storedKV(i *Issue, withType, pretty bool) []kv {
 		o = addKV(o, "estimated_minutes", jsonInt(*i.EstimatedMinutes), true)
 	}
 	o = addKV(o, "metadata", metaKV(i.Metadata), len(i.Metadata) > 0)
+	for _, e := range extraKV(i.Extra) {
+		o = append(o, e)
+	}
 	return o
 }
 

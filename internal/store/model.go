@@ -38,11 +38,13 @@ func NewT(tm time.Time) T { return T{tm.UTC()} }
 func (t T) IsZero() bool { return t.Time.IsZero() }
 
 // Nano renders nanosecond precision (stored files, create/comment envelopes).
+// The layout is fixed at nine fractional digits rather than RFC3339Nano, which
+// trims trailing zeros and would make the stored form depend on the clock.
 func (t T) Nano() string {
 	if t.IsZero() {
 		return ""
 	}
-	return t.Time.UTC().Format(time.RFC3339Nano)
+	return t.Time.UTC().Format("2006-01-02T15:04:05.000000000Z")
 }
 
 // Sec renders second precision (array envelopes, matching bd 1.3.1).
@@ -174,6 +176,56 @@ type Issue struct {
 	Comments         []Comment    `json:"comments,omitempty"`
 	EstimatedMinutes *int         `json:"estimated_minutes,omitempty"`
 	Metadata         Meta         `json:"metadata,omitempty"`
+	// Extra holds every bd field billy does not model, captured verbatim
+	// (RawMessage) so import/export is lossless. It never appears in CLI
+	// envelopes and is only re-emitted in stored files and exports.
+	Extra map[string]json.RawMessage `json:"-"`
+}
+
+// knownIssueKeys is every key Issue models explicitly; everything else a JSON
+// object carries is captured into Extra so unmodeled bd fields round-trip.
+var knownIssueKeys = map[string]bool{
+	"_type": true, "id": true, "title": true, "description": true,
+	"design": true, "acceptance_criteria": true, "notes": true, "status": true,
+	"priority": true, "issue_type": true, "assignee": true, "owner": true,
+	"created_at": true, "created_by": true, "updated_at": true, "started_at": true,
+	"closed_at": true, "close_reason": true, "external_ref": true, "labels": true,
+	"dependencies": true, "comments": true, "estimated_minutes": true,
+	"metadata": true,
+	// Precomputed/derived bd fields: stripped, never preserved (see SPIKE.md
+	// "Import drops precomputed state").
+	"dependency_count": true, "dependent_count": true, "comment_count": true,
+	"is_blocked": true, "is_ready": true, "blocked_by": true, "blocked_by_count": true,
+	"lease_expires_at": true, "heartbeat_at": true,
+}
+
+// UnmarshalJSON decodes the modeled fields and captures every unmodeled key in
+// Extra, so a lossless import/export keeps due_at, defer_until, spec_id,
+// pinned, gates and any future bd field. Numbers stay json.Number (Meta) and
+// Extra values stay raw bytes, so both survive a round trip unchanged.
+func (i *Issue) UnmarshalJSON(b []byte) error {
+	type alias Issue
+	var a alias
+	dec := json.NewDecoder(bytes.NewReader(b))
+	dec.UseNumber()
+	if err := dec.Decode(&a); err != nil {
+		return err
+	}
+	*i = Issue(a)
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(b, &raw); err != nil {
+		return err
+	}
+	for k := range raw {
+		if knownIssueKeys[k] {
+			delete(raw, k)
+		}
+	}
+	if len(raw) == 0 {
+		raw = nil
+	}
+	i.Extra = raw
+	return nil
 }
 
 // IsOpen reports whether the issue is in the open state.

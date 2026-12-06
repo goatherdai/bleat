@@ -27,10 +27,10 @@ bd 1.3.1 JSON/CLI compatibility, and single-write mutations. Stdlib only, no cac
   timestamps. Tests assert key ORDER (a stream-order JSON walk), not just the
   key set.
 - **Derived counts are phase-dependent.** `show/list/ready/update` carry
-  `dependency_count`, `dependent_count`, `comment_count`; `close` carries NONE
-  (verified against the live golden); `blocked` uses a minimal shape ending in
-  `blocked_by_count` + `blocked_by` (ids only). We emit counts on `reopen`
-  (bd's reopen reuses the update presenter) — unverified, flagged for M2.
+  `dependency_count`, `dependent_count`, `comment_count`; **both `close` and
+  `reopen` carry NONE** (verified live: reopen reuses the close presenter, not
+  update). Goldens: `testdata/close1.json`, `testdata/reopen.json`. `blocked`
+  uses a minimal shape ending in `blocked_by_count` + `blocked_by` (ids only).
 - **show ≠ list.** `show` enriches each dependency into a full nested issue
   object ending in `dependency_type`, appends `revision` (here: FNV-64 of the
   stored file bytes, rendered as a signed int64 string) and
@@ -170,10 +170,142 @@ A second review pass fixed store and CLI defects. Summary:
   `Showing 100 of 353 ready issues. Use --limit 0 for all, or --limit N to raise the cap.`
   (numbers dynamic; `--limit 0` = unlimited). billy now matches.
 - `bd list` with no `--status` **excludes closed** issues.
+- `bd list` has **no default limit** despite `bd list --help` claiming
+  "default 50": live `bd list` on a 669-issue repo returned 372 (all
+  non-closed) rows with no stderr hint. The help text is bd's own dead knob;
+  billy matches the LIVE behaviour (no default cap, no truncation hint), with
+  `--limit N` honored and `--limit 0` unlimited.
+- `bd where --json` shape is `{"database_path","path","prefix","schema_version":1}`
+  (alphabetical). billy maps both `path` and `database_path` to the `.issues`
+  directory — files ARE the store, so no separate DB file exists.
 
-**Deferred (filed as billy-1gk for M1)**
-- Lossless-import capture of unmodeled bd fields (`Extra`).
-- `update` field-clearing (setting a field explicitly empty).
-- `textArg` multi-operand spacing.
-- An `external_ref` golden fixture pinned between `close_reason` and `labels`
-  (position per the current array emitter) — unverified against bd.
+## M1 wave A (bead billy-1gk)
+
+Landed against the spike:
+
+- **A1 reopen envelope.** reopen emits NO derived counts (verified live: same
+  presenter as close). Golden `testdata/reopen.json`.
+- **A2 list default limit.** `bd list --help` claims a default of 50, but live
+  `bd list` returns every non-closed row with no hint — bd's help is a dead
+  knob. billy `list` has no default cap and no truncation hint; `--limit N`
+  honored, `--limit 0` unlimited. (`ready`'s default-100 + hint stays: it IS
+  live-verified.)
+- **A3 where --json.** Emits `{"database_path","path","prefix","schema_version":1}`
+  alphabetically; both paths are the `.issues` directory (files are the store).
+- **A4 lossless import.** `Issue.Extra map[string]json.RawMessage` captures
+  every unmodeled bd field (`due_at`, `defer_until`, `spec_id`, `pinned`,
+  `gates`, …) on import and load, re-emitted after the known fields with
+  sorted-key order in stored files and exports. `Extra` never leaks into CLI
+  envelopes. Metadata keeps `json.Number` fidelity and literal `<>&`. The
+  precomputed/derived bd fields (`*_count`, `is_blocked`, `blocked_by*`,
+  lease shims) remain stripped, not preserved.
+- **A5 update field clearing.** `--assignee= --design= --description=
+  --acceptance= --external-ref=` with an explicitly empty value now CLEARS the
+  field (presence tracked separately from the empty value). `--title=` empty is
+  a hard error (title required). `--notes=` keeps append semantics (documented;
+  bd's empty-notes semantics unknown).
+- **A6 external_ref position.** VERIFIED live on a closed+started issue capture:
+  `external_ref` sits after `close_reason` and before `labels`/counts, which is
+  exactly where the wave-A emitter pins it (`testdata/externalref.json`).
+- **A7 metadata escaping.** Metadata values are no longer HTML-escaped
+  (`<>&` stay literal), matching `jsonStr`; pinned by test.
+- **A8 textArg fidelity.** A single positional text operand passes through
+  byte-for-byte (MCP path); multiple operands still join with one space.
+
+## M1 wave B (remaining v1 verb surface)
+
+Landed against the spike. Envelopes verified live against bd 1.3.1 except where
+flagged ASSUMPTION.
+
+- **B1 `search <query>`.** Case-insensitive substring over TITLE and ID only
+  (verified: a word present only in `description` does NOT match). All statuses
+  including closed by default; `--status=`, `--label=` (repeatable), `--limit=`.
+  Default limit **50 with SILENT truncation** (verified: 50 rows, no stderr hint
+  — unlike `ready`). `--json` is the list presenter array (fixed key order,
+  second timestamps, derived counts, raw dep records). Empty query exits 1.
+- **B2 `remember <text> [--key <key>]`.** Auto key = slugified text (lowercase,
+  runs of non-alphanumerics → one `-`, trimmed, ASCII-only, capped at 64 chars).
+  `--key` on an existing key updates in place and PRESERVES `created_at`.
+  Envelope `{"action","key","schema_version":1,"value"}` where action is
+  `remembered` or `updated` (both verified). Storage
+  `.issues/memories/<key>.json` = deterministic `{key, value, created_at,
+  updated_at}`. `init` writes `.issues/.gitignore` with `memories/` plus
+  `.*.tmp`; `--track-memories` / config `track_memories: true` omits the
+  memories line.
+- **B3 `recall <key>`.** `{"found","key","schema_version":1,"value"}`; exit 0 in
+  BOTH cases (verified) with `value:""` when missing.
+- **B4 `memories [keyword]`.** Flat map `{"schema_version":1,"<key>":"<value>",…}`
+  (verified shape), keys sorted. **ASSUMPTION:** the keyword filters
+  case-insensitively on key OR value (bd's exact semantics were not captured).
+- **B5 `forget <key>`.** `{"deleted":"true","key","schema_version":1}` — `deleted`
+  is the STRING, not a bool (verified bd quirk). **ASSUMPTION:** a missing key
+  emits `"deleted":"false"` and exits 0 (unverified).
+- **B6 `prime`.** 2-4KB git-native markdown block: truncation notice, workflow
+  heading, memories section with remember/memories/recall/forget usage, session
+  close protocol (quality gates → git status → handoff; `git push` IS the sync,
+  wait for authority), core rules and a command table. No Dolt/sync language.
+  **ASSUMPTION/DEFERRED:** no MCP-mode detection in v1 (M2).
+- **B7 `doctor`.** bd's `doctor` is unsupported in embedded mode, so this shape
+  is **billy-defined** (ASSUMPTION): checks `config`, `issues` (unreadable or
+  malformed JSON), `issue_ids` (id ↔ filename), `prefix` (id vs config prefix),
+  `dependencies` (dangling targets + duplicate edges — both WARN, because a
+  dangling edge is "cannot say" and never gates reads), `memories` (files present
+  while not gitignored and `track_memories` unset → WARN) and `unknown_fields`
+  (census of preserved `Extra` keys). Envelope
+  `{"checks":[{"details","name","status"}],"healthy":<bool>,"schema_version":1}`,
+  alphabetical at both levels. Exit **1 only on a `fail`**; warnings pass.
+  Doctor reads RAW files, so `Load`'s normalisation cannot hide a duplicate edge.
+- **B8** all new verbs registered in the dispatch, keeping the unknown-verb
+  rejection ahead of discovery (a typo in an uninitialised tree still reports the
+  typo).
+
+**Still deferred**
+- `bd list --help`'s dead "default 50" is bd's bug, not ours — re-verify on the
+  next bd bump.
+- `doctor`'s dependency/dangling classification is billy's own (bd has no golden
+  here); revisit if beads-mcp ever needs a specific shape.
+- FTS-backed search remains a possible feature upgrade, not a cache.
+
+## M1 fix-round (two-reviewer pass)
+
+Fixes landed with a regression test each (tests fail on the pre-fix code):
+
+- **F1 reserved memory keys.** `validMemoryKey` now rejects `schema_version` —
+  a memory under that key made `MemoriesJSON` emit a DUPLICATE JSON key. `key`
+  and `value` stay legal: they are legal members of the flat memories map (it
+  emits neither), documented here.
+- **F2 doctor tracking claim.** The doctor check `tracked` branch now WARNs
+  (`track_memories enabled but memories/ is still gitignored`) instead of
+  claiming memories are committed when the `.gitignore` line remains. The
+  `prime` block and DESIGN.md state the true direction: gitignored by default,
+  `track_memories` opts in, and the `memories/` ignore line must also be
+  removed by hand.
+- **F3 recall traversal (security).** `LoadMemory` now applies `validMemoryKey`
+  (invalid key → not-found) exactly like Remember/Forget, so `recall ../evil`
+  cannot read sibling/parent files.
+- **F4 init idempotency.** `InitWith` PRESERVES existing config values unless a
+  flag overrides them: re-init on a `--track-memories` store keeps
+  `track_memories:true` and the prefix instead of flipping them back.
+- **F5 single verb registry.** `cli.go` has ONE `commands` map driving the
+  unknown-verb check, store discovery and dispatch; the duplicated verb list and
+  the unreachable trailing unknown-command block are gone. Unknown-verb-before-
+  discovery is preserved.
+- **F6 `--limit` lower bound.** `search --limit=-1` is now rejected with the
+  same `invalid --limit` error as a non-numeric value (previously it silently
+  meant "unlimited").
+- **F7 forget invalid key.** `Forget` returns an error for an invalid key (like
+  `Remember`) instead of `(false,nil)` → `deleted:"false"` exit 0.
+- **F8 MemoriesIgnored breadth.** Ignore-line matching now normalises a leading
+  `./` or `/` and a trailing `/`, and accepts `memories/**`; negation lines and
+  other globs remain a documented limit.
+- **F9 prime polish.** Static string writes use `WriteString` (S1039);
+  `cmdPrime` dropped its unused params; the truncation line says "re-run
+  `billy prime`" (billy has no persisted-output seam).
+- **F10 dangling value flag.** A value flag left without a value at argv end
+  (e.g. `update <id> --assignee`) now errors `flag --assignee needs a value`
+  instead of silently becoming a bool. Pre-existing; new verbs inherit the fix.
+- **F11 slug-collision doc.** Distinct texts that slugify to one key overwrite
+  each other; an auto-key collision reports `updated`. Documented here.
+- **F12 test gaps.** Doctor WARN keeps exit 0; the empty-memories map renders
+  `{schema_version:1}` alone; a memories keyword with no match yields an empty
+  list; plus the per-fix regressions above.
