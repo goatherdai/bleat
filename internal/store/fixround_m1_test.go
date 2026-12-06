@@ -9,24 +9,22 @@ import (
 	"github.com/goatherdai/billy/internal/store"
 )
 
-// F1: a memory stored under schema_version makes MemoriesJSON emit a duplicate
-// JSON key, so validMemoryKey must reject it; key/value stay legal map members.
-func TestReservedMemoryKeyRejected(t *testing.T) {
+// schema_version is a legal memory key now that memories render as an ARRAY
+// rather than a flat map, so no key can collide with an emitted member name.
+func TestSchemaVersionMemoryKeyAllowed(t *testing.T) {
 	s := wavebStore(t)
-	if _, _, err := s.Remember("danger", "schema_version", time.Now()); err == nil {
-		t.Fatal("remember accepted reserved key schema_version")
+	if _, _, err := s.Remember("ok", "schema_version", time.Now()); err != nil {
+		t.Fatalf("remember rejected legal key schema_version: %v", err)
 	}
-	for _, k := range []string{"key", "value"} {
-		if _, _, err := s.Remember("ok", k, time.Now()); err != nil {
-			t.Errorf("remember rejected legal map key %q: %v", k, err)
-		}
+	if _, err := s.Forget("schema_version"); err != nil {
+		t.Fatalf("forget schema_version: %v", err)
 	}
 }
 
 // F3: recall must not traverse out of memories/ — LoadMemory guards the key.
 func TestLoadMemoryRejectsTraversal(t *testing.T) {
 	s := wavebStore(t)
-	for _, key := range []string{"../escape", "a/b", ".hidden", "schema_version"} {
+	for _, key := range []string{"../escape", "a/b", ".hidden"} {
 		got, found, err := s.LoadMemory(key)
 		if err != nil || found || got != nil {
 			t.Errorf("LoadMemory(%q) = %v found=%v err=%v, want not-found", key, got, found, err)
@@ -131,8 +129,8 @@ func TestMemoriesIgnoredVariants(t *testing.T) {
 // F12: the empty memories map renders schema_version alone; a keyword with no
 // match yields an empty list.
 func TestEmptyMemoriesAndNoMatch(t *testing.T) {
-	if got := store.MemoriesJSON(nil); got != `{"schema_version":1}` {
-		t.Fatalf("empty memories map = %s", got)
+	if got := store.MemoriesArrayJSON(nil); got != `[]` {
+		t.Fatalf("empty memories array = %s", got)
 	}
 	s := wavebStore(t)
 	if _, _, err := s.Remember("only value here", "k1", time.Now()); err != nil {

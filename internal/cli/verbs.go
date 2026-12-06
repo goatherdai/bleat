@@ -29,9 +29,10 @@ func (e *Env) cmdInit(f *flags, operands []string) int {
 		return e.fail(err)
 	}
 	if e.json {
-		e.printJSON(store.StatsJSON(store.Stats{}))
+		e.printJSON(store.InitJSON(st.Dir, cfg.Prefix, cfg.TrackMemories))
+		return 0
 	}
-	fmt.Fprintf(e.Stdout, "Initialized billy database at %s (prefix: %s)\n", st.Dir, cfg.Prefix)
+	fmt.Fprintf(e.Stdout, "Initialized billy store at %s (prefix: %s)\n", st.Dir, cfg.Prefix)
 	return 0
 }
 
@@ -39,8 +40,8 @@ func (e *Env) cmdInit(f *flags, operands []string) int {
 type depSpec struct {
 	id       string
 	typ      string
-	explicit bool // the raw spec carried an explicit "type:" prefix
-	reverse  bool // "blocks:<id>" means <id> depends on the new issue
+	explicit bool
+	reverse  bool
 }
 
 func parseDepSpec(raw string) depSpec {
@@ -54,7 +55,6 @@ func parseDepSpec(raw string) depSpec {
 		spec.id = strings.TrimSpace(v)
 	}
 	if !spec.explicit {
-		// A bare id means "the NEW issue depends on this one".
 		spec.typ = store.DepBlocks
 		return spec
 	}
@@ -74,7 +74,7 @@ func (e *Env) cmdCreate(f *flags, operands []string) int {
 		title = operands[0]
 	}
 	if strings.TrimSpace(title) == "" {
-		return e.failf("title required (--title=<text>)")
+		return e.usagef("title required")
 	}
 	cfg, err := e.Store.Config()
 	if err != nil {
@@ -82,11 +82,12 @@ func (e *Env) cmdCreate(f *flags, operands []string) int {
 	}
 	prio, err := parseIntFlag(f, "priority")
 	if err != nil {
-		return e.fail(err)
+		return e.usagef("%v", err)
+	}
+	if prio != nil && (*prio < 0 || *prio > 4) {
+		return e.usagef("priority must be 0-4")
 	}
 	providedID := strings.TrimSpace(f.last("id"))
-	// Validate EVERY --deps target before any write so create is all-or-nothing:
-	// a dangling edge must error, never be written.
 	var forward, reverse []depSpec
 	for _, raw := range f.all("deps") {
 		spec := parseDepSpec(raw)
@@ -137,12 +138,19 @@ func (e *Env) cmdCreate(f *flags, operands []string) int {
 	if t := f.last("type"); t != "" {
 		iss.IssueType = t
 	}
+	if est := strings.TrimSpace(f.last("estimate")); est != "" {
+		n, err := strconv.Atoi(est)
+		if err != nil || n < 0 {
+			return e.usagef("invalid --estimate value %q", est)
+		}
+		if n > 0 {
+			iss.EstimatedMinutes = &n
+		}
+	}
 	for _, spec := range forward {
 		iss.AddDependency(store.Dependency{
-			DependsOnID: spec.id,
-			Type:        spec.typ,
-			CreatedAt:   store.NewT(now),
-			CreatedBy:   e.Actor,
+			DependsOnID: spec.id, Type: spec.typ,
+			CreatedAt: store.NewT(now), CreatedBy: e.Actor,
 		})
 	}
 	rollback := func() {
@@ -161,10 +169,8 @@ func (e *Env) cmdCreate(f *flags, operands []string) int {
 			return 1
 		}
 		if other.AddDependency(store.Dependency{
-			DependsOnID: id,
-			Type:        store.DepBlocks,
-			CreatedAt:   store.NewT(now),
-			CreatedBy:   e.Actor,
+			DependsOnID: id, Type: store.DepBlocks,
+			CreatedAt: store.NewT(now), CreatedBy: e.Actor,
 		}) {
 			if err := e.Store.Save(other); err != nil {
 				rollback()
@@ -173,7 +179,14 @@ func (e *Env) cmdCreate(f *flags, operands []string) int {
 		}
 	}
 	if e.json {
-		e.printJSON(store.CreateJSON(iss))
+		ix, ok := e.index()
+		if !ok {
+			return 1
+		}
+		if i2, found := ix.Get(id); found {
+			iss = i2
+		}
+		e.printJSON(store.IssueJSON(iss, ix))
 		return 0
 	}
 	fmt.Fprintf(e.Stdout, "%s\n", iss.ID)
@@ -181,30 +194,24 @@ func (e *Env) cmdCreate(f *flags, operands []string) int {
 }
 
 func (e *Env) cmdShow(f *flags, operands []string) int {
-	if !e.needOperands(operands, 1, "show") {
-		return 1
+	ids := operandIDs(operands)
+	if len(ids) == 0 {
+		return e.usagef("show needs an issue id")
 	}
 	ix, ok := e.index()
 	if !ok {
 		return 1
 	}
 	var out []*store.Issue
-	for _, raw := range operands {
-		for _, id := range strings.Split(raw, ",") {
-			id = strings.TrimSpace(id)
-			if id == "" {
-				continue
-			}
-			i, found := ix.Get(id)
-			if !found {
-				return e.failf("issue not found: %s", id)
-			}
-			out = append(out, i)
+	for _, id := range ids {
+		i, found := ix.Get(id)
+		if !found {
+			return e.failf("issue not found: %s", id)
 		}
+		out = append(out, i)
 	}
-	opt := store.ArrayOpts{Counts: true, Revision: true, Enrich: true}
 	if e.json {
-		e.printJSON(store.IssuesJSON(out, ix, opt))
+		e.printJSON(store.ShowJSON(out, ix))
 		return 0
 	}
 	for _, i := range out {
@@ -226,11 +233,11 @@ func (e *Env) cmdList(f *flags) int {
 	}
 	flt, err := e.filterFrom(f, false)
 	if err != nil {
-		return e.fail(err)
+		return e.usagef("%v", err)
 	}
 	issues := ix.List(flt)
 	if e.json {
-		e.printJSON(store.IssuesJSON(issues, ix, store.ArrayOpts{Counts: true}))
+		e.printJSON(store.IssuesJSON(issues, ix))
 		return 0
 	}
 	for _, i := range issues {
@@ -246,42 +253,34 @@ func (e *Env) cmdReady(f *flags) int {
 	}
 	flt, err := e.filterFrom(f, true)
 	if err != nil {
-		return e.fail(err)
+		return e.usagef("%v", err)
 	}
-	// bd's ready defaults to a 100-issue cap; --limit 0 lifts it. Route through
-	// the same List path as `list` (sort + limit) restricted to the ready set.
-	limit, capped := readyLimit(f)
+	val, present, err := limitFrom(f)
+	if err != nil {
+		return e.usagef("%v", err)
+	}
+	limit, capped := 100, true
+	if present {
+		capped = val > 0
+		limit = val
+	}
 	flt.Limit = 0
 	all := ix.ListReady(flt)
 	shown := all
-	if capped && limit > 0 && len(shown) > limit {
+	if capped && len(shown) > limit {
 		shown = shown[:limit]
 	}
 	if len(shown) < len(all) {
-		fmt.Fprintf(e.Stderr, "Showing %d of %d ready issues. Use --limit 0 for all, or --limit N to raise the cap.\n", len(shown), len(all))
+		fmt.Fprintf(e.Stderr, "Showing %d of %d ready issues. Use --limit 0 for all.\n", len(shown), len(all))
 	}
 	if e.json {
-		e.printJSON(store.IssuesJSON(shown, ix, store.ArrayOpts{Counts: true}))
+		e.printJSON(store.IssuesJSON(shown, ix))
 		return 0
 	}
 	for _, i := range shown {
 		printIssueLine(e, i)
 	}
 	return 0
-}
-
-// readyLimit resolves the ready cap: an absent --limit means the bd default of
-// 100; --limit 0 (or an invalid value) means unlimited.
-func readyLimit(f *flags) (int, bool) {
-	raw := f.last("limit")
-	if raw == "" {
-		return 100, true
-	}
-	n, err := strconv.Atoi(strings.TrimSpace(raw))
-	if err != nil || n <= 0 {
-		return 0, false
-	}
-	return n, true
 }
 
 func (e *Env) cmdBlocked(f *flags) int {
@@ -291,7 +290,7 @@ func (e *Env) cmdBlocked(f *flags) int {
 	}
 	issues := ix.Blocked()
 	if e.json {
-		e.printJSON(store.IssuesJSON(issues, ix, store.ArrayOpts{BlockedBy: true}))
+		e.printJSON(store.IssuesJSON(issues, ix))
 		return 0
 	}
 	for _, i := range issues {
@@ -300,7 +299,20 @@ func (e *Env) cmdBlocked(f *flags) int {
 	return 0
 }
 
-// idArg returns operands[0] trimmed, or "" when absent.
+// operandIDs splits operands on commas into a flat id list.
+func operandIDs(operands []string) []string {
+	var out []string
+	for _, raw := range operands {
+		for _, id := range strings.Split(raw, ",") {
+			id = strings.TrimSpace(id)
+			if id != "" {
+				out = append(out, id)
+			}
+		}
+	}
+	return out
+}
+
 func idArg(operands []string) string {
 	if len(operands) == 0 {
 		return ""
@@ -308,7 +320,6 @@ func idArg(operands []string) string {
 	return strings.TrimSpace(operands[0])
 }
 
-// textArg joins the remaining operands as free text.
 func textArg(operands []string, from int) string {
 	if len(operands) <= from {
 		return ""
@@ -322,4 +333,19 @@ func atoiOr(s string, def int) int {
 		return def
 	}
 	return n
+}
+
+// limitFrom parses the shared --limit flag: absent → (0,false,nil); present 0
+// means unlimited; a non-numeric or negative value is an error the caller maps
+// to exit 2. One parser so every verb agrees on the contract.
+func limitFrom(f *flags) (int, bool, error) {
+	if !f.present("limit") {
+		return 0, false, nil
+	}
+	raw := strings.TrimSpace(f.last("limit"))
+	n, err := strconv.Atoi(raw)
+	if err != nil || n < 0 {
+		return 0, true, fmt.Errorf("invalid --limit value %q", f.last("limit"))
+	}
+	return n, true, nil
 }

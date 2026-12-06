@@ -214,6 +214,5 @@ func DoctorJSON(rep *DoctorReport) string {
 	var o []kv
 	o = addKV(o, "checks", renderList(items, false, 0), true)
 	o = addKV(o, "healthy", jsonBool(rep.Healthy), true)
-	o = addKV(o, "schema_version", jsonInt(SchemaVersion), true)
 	return renderObject(o, false, 0)
 }

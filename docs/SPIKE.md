@@ -1,7 +1,14 @@
 # billy spike — findings (bead billy-by6)
 
 A throwaway-but-honest spike proving three bets before M1: file-per-issue storage,
-bd 1.3.1 JSON/CLI compatibility, and single-write mutations. Stdlib only, no cache.
+persistence mechanics, and single-write mutations. Stdlib only, no cache.
+
+> **HISTORICAL (see [Pivot](#pivot-bd-surface-removed)).** The bd 1.3.1 JSON/CLI
+> compatibility material in this document — every "bd-shape", envelope-quirk and
+> exit-code-mirroring fact — describes the spike's ORIGINAL compatibility thesis.
+> That thesis was abandoned: billy is now a distinct product with its own contract
+> (`docs/API.md`), and the bd surface is gone. Read the compat facts below as HISTORY
+> ONLY, never as a description of current billy behaviour.
 
 ## What exists
 
@@ -309,3 +316,81 @@ Fixes landed with a regression test each (tests fail on the pre-fix code):
 - **F12 test gaps.** Doctor WARN keeps exit 0; the empty-memories map renders
   `{schema_version:1}` alone; a memories keyword with no match yields an empty
   list; plus the per-fix regressions above.
+
+## Pivot: bd surface removed
+
+Owner decision: **billy is a distinct product.** The bd-shaped CLI and the
+beads-MCP compatibility goal are RETIRED; interoperability/integration with
+beads is an explicit non-goal. What shipped instead:
+
+- ONE billy-native schema on every verb (`docs/API.md`): alphabetical keys,
+  9-digit RFC3339 UTC timestamps, real booleans/numbers, derived fields always
+  present (`is_blocked`, `blocked_by`, `dependency_count`, `dependent_count`,
+  `comment_count`, `revision`), one stored-edge dependency form, and a single
+  view rule (list-shaped verbs omit `comments`; `show` includes them).
+- Deleted: `lease_expires_at`/`heartbeat_at` shims, `comments_omitted`,
+  `schema_version` envelope fields, the raw-vs-enriched dependency split, the
+  per-verb array phase quirks, the flat memories map (now an ARRAY), and the
+  reserved-memory-key machinery. Globals `--no-auto-flush`/`--no-auto-import`
+  and `BEADS_DIR` are gone (BILLY_DIR only; unknown flags exit 2).
+- Exit codes: 0 success, 1 general error, 2 usage/flag error, 3 not initialized
+  (`Error: no billy store found`).
+- `billy import` STILL accepts a bd JSONL export losslessly (Extra preservation,
+  normalization, ID preservation) — but purely as a ONE-TIME migration bridge,
+  input-only. `billy export` emits billy's own JSONL (stored fields + preserved
+  unknowns; derived recomputed on read).
+
+Everything above this section that claims bd compatibility is retained as
+HISTORY of how the storage engine's behaviours were discovered; it no longer
+binds the product surface.
+
+## Pivot fix round (API.md-enforcing pass)
+
+After the billy-native rebuild, two reviewers found defects where the code
+drifted from `docs/API.md` (the contract). This pass aligns code to the
+contract; each fix carries a regression test in `internal/cli/round2_test.go`
+or the store package that fails on the pre-fix code.
+
+- **P1 (envelope/store):** `Extra` (migration-preserved unknown fields) is no
+  longer emitted in CLI envelopes — it lives ONLY in stored files and
+  `export`. `issueKV` stopped appending `extraKV`; `wavea_test.go` now asserts
+  envelopes do NOT leak `due_at`/`spec_id`/etc.
+- **P2 (import/order):** `revision` (and the already-present `_type`) are in
+  `knownIssueKeys`, so an imported precomputed digest/derived key never
+  duplicates the derived one in `Extra`. `sortKV` is now `sort.SliceStable`;
+  a regression test asserts no envelope ever carries a duplicate member name.
+- **P3 (doctor):** dropped the `schema_version` output field, the
+  `SchemaVersion` constant/comment, and the stale search-test pin — `doctor`
+  is now `{healthy,checks}` only, per API.md.
+- **P4:** deleted the dead `T.Sec()` (second-precision bd variant, no callers).
+- **P5:** one `commentKV(c, issueID)` builder (envelope `comment`/`comments`
+  and stored files share it; `issue_id` is envelope-only) and one dep-edge
+  builder (`depEdgeKV`); removed the duplicate `storedDepKV` and the inline
+  comment builder. Adding a field is now a one-place edit.
+- **P6:** corrected the stale "lease shims" comment on `Claim` (re-claim
+  restarts the in-progress clock); removed the stale `schema_version` entry
+  from the traversal-rejected key list; added a test that no bd-computed key
+  reaches `Extra`.
+- **P7 (CLI):** `export` honors the positional path, then `--output`, then
+  stdout (the operand was previously discarded).
+- **P8:** `dep add/remove` report the ACHIEVED action (`added`/`removed`/
+  `unchanged`; duplicate add / absent remove = unchanged, exit 0), `dep add`
+  refuses a nonexistent target (exit 1), and `dep remove` normalizes the type
+  BEFORE removal.
+- **P9:** one shared `--limit` parser: non-numeric or negative → exit 2 on
+  every verb; `0` = unlimited; defaults ready 100 (+stderr hint), search 50
+  (silent), list none.
+- **P10:** `--dir` is init-only; any other verb rejects it (exit 2).
+- **P11:** `update` and `create` validate `--status` (open|in_progress|closed)
+  and `--priority` (0-4); invalid → exit 2.
+- **P12:** table-driven contract coverage for the API.md verb rows (dep
+  remove, comments, prime bd-free wording, doctor healthy + exit-1-on-fail,
+  import path-required + `{imported,skipped}`, export's three routes,
+  memories timestamps, where.prefix, empty-argv→2, `--` terminator,
+  dangling-value-flag→2, BILLY_DIR discovery, claim-of-closed refusal, ready
+  100+hint+`--limit 0`, search silent-50, one-schema parity across every
+  issue-returning verb, and 9-digit precision on every timestamp field).
+- **P13:** `--help` works with a positional (`billy show --help` → help,
+  exit 0); `--estimate=abc` → exit 2; `import` with no path → exit 2 (no
+  silent stdin); dropped the undocumented `P`/`p` prefix strip in
+  `parseIntFlag`.

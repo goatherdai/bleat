@@ -10,9 +10,6 @@ import (
 	"time"
 )
 
-// SchemaVersion is stamped on single-object JSON envelopes (create, comment).
-const SchemaVersion = 1
-
 // Issue statuses. "blocked" is derived at read time and never stored.
 const (
 	StatusOpen       = "open"
@@ -45,14 +42,6 @@ func (t T) Nano() string {
 		return ""
 	}
 	return t.Time.UTC().Format("2006-01-02T15:04:05.000000000Z")
-}
-
-// Sec renders second precision (array envelopes, matching bd 1.3.1).
-func (t T) Sec() string {
-	if t.IsZero() {
-		return ""
-	}
-	return t.Time.UTC().Format("2006-01-02T15:04:05Z")
 }
 
 // Plus shifts t by d; the zero value stays zero.
@@ -197,6 +186,9 @@ var knownIssueKeys = map[string]bool{
 	"dependency_count": true, "dependent_count": true, "comment_count": true,
 	"is_blocked": true, "is_ready": true, "blocked_by": true, "blocked_by_count": true,
 	"lease_expires_at": true, "heartbeat_at": true,
+	// Derived content digest, recomputed on read; a stored revision would
+	// duplicate the derived one at the same key, so it is stripped too.
+	"revision": true,
 }
 
 // UnmarshalJSON decodes the modeled fields and captures every unmodeled key in

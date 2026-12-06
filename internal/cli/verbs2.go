@@ -9,9 +9,7 @@ import (
 	"github.com/goatherdai/billy/internal/store"
 )
 
-// filterFrom builds a query filter from bd's list/ready flag vocabulary. An
-// invalid --priority value is a hard error (exit 1), not a silently ignored
-// filter (bd: `Error: invalid priority`).
+// filterFrom builds a query filter from the list/ready flag vocabulary.
 func (e *Env) filterFrom(f *flags, openOnly bool) (store.Filter, error) {
 	flt := store.Filter{
 		Statuses:      f.all("status"),
@@ -24,8 +22,12 @@ func (e *Env) filterFrom(f *flags, openOnly bool) (store.Filter, error) {
 		Parent:        f.last("parent"),
 		Sort:          f.last("sort"),
 	}
-	if lim := f.last("limit"); lim != "" {
-		flt.Limit = atoiOr(lim, 0)
+	val, present, err := limitFrom(f)
+	if err != nil {
+		return flt, err
+	}
+	if present {
+		flt.Limit = val
 	}
 	prio, err := parseIntFlag(f, "priority")
 	if err != nil {
@@ -36,7 +38,6 @@ func (e *Env) filterFrom(f *flags, openOnly bool) (store.Filter, error) {
 		if openOnly {
 			flt.Statuses = []string{store.StatusOpen}
 		} else {
-			// bd's default `list` excludes closed issues (verified live).
 			flt.Statuses = []string{store.StatusOpen, store.StatusInProgress}
 		}
 	}
@@ -46,7 +47,7 @@ func (e *Env) filterFrom(f *flags, openOnly bool) (store.Filter, error) {
 func (e *Env) cmdUpdate(f *flags, operands []string) int {
 	id := idArg(operands)
 	if id == "" {
-		return e.failf("update needs an issue id")
+		return e.usagef("update needs an issue id")
 	}
 	iss, ok := e.load(id)
 	if !ok {
@@ -59,21 +60,24 @@ func (e *Env) cmdUpdate(f *flags, operands []string) int {
 	now := time.Now()
 	changed := false
 	if v := f.last("status"); v != "" {
+		if v != store.StatusOpen && v != store.StatusInProgress && v != store.StatusClosed {
+			return e.usagef("invalid --status %q: use open, in_progress or closed", v)
+		}
 		iss.Status = v
 		changed = true
 	}
 	if v, err := parseIntFlag(f, "priority"); err != nil {
-		return e.fail(err)
+		return e.usagef("%v", err)
 	} else if v != nil {
+		if *v < 0 || *v > 4 {
+			return e.usagef("priority must be 0-4")
+		}
 		iss.Priority = *v
 		changed = true
 	}
 	if f.present("title") && strings.TrimSpace(f.last("title")) == "" {
 		return e.failf("title cannot be empty")
 	}
-	// A flag PRESENT with an explicitly empty value clears the field; an absent
-	// flag is untouched. Presence is tracked separately from the value so
-	// --assignee= is a clear, not a silent no-op.
 	for name, dst := range map[string]*string{
 		"assignee":     &iss.Assignee,
 		"title":        &iss.Title,
@@ -103,8 +107,6 @@ func (e *Env) cmdUpdate(f *flags, operands []string) int {
 	}
 	iss.UpdatedAt = store.NewT(now)
 	if claim {
-		// store.Claim is the single claim path: one atomic write, starts the
-		// clock from NOW so the lease shims derive from this claim.
 		if err := e.Store.Claim(iss, e.Actor, now); err != nil {
 			return e.fail(err)
 		}
@@ -116,8 +118,7 @@ func (e *Env) cmdUpdate(f *flags, operands []string) int {
 		return 1
 	}
 	if e.json {
-		opt := store.ArrayOpts{Counts: true, Lease: iss.Status == store.StatusInProgress && !iss.StartedAt.IsZero()}
-		e.printJSON(store.IssuesJSON([]*store.Issue{iss}, ix, opt))
+		e.printJSON(store.IssueJSON(iss, ix))
 		return 0
 	}
 	printIssueLine(e, iss)
@@ -125,64 +126,70 @@ func (e *Env) cmdUpdate(f *flags, operands []string) int {
 }
 
 func (e *Env) cmdClose(f *flags, operands []string) int {
-	id := idArg(operands)
-	if id == "" {
-		return e.failf("close needs an issue id")
+	ids := operandIDs(operands)
+	if len(ids) == 0 {
+		return e.usagef("close needs an issue id")
 	}
-	iss, ok := e.load(id)
-	if !ok {
-		return 1
+	for _, id := range ids {
+		iss, ok := e.load(id)
+		if !ok {
+			return 1
+		}
+		if err := e.Store.CloseIssue(iss, f.last("reason"), time.Now()); err != nil {
+			return e.fail(err)
+		}
 	}
-	if err := e.Store.CloseIssue(iss, f.last("reason"), time.Now()); err != nil {
-		return e.fail(err)
-	}
-	ix, ok := e.index()
-	if !ok {
-		return 1
-	}
-	if e.json {
-		// bd's close envelope carries no derived counts.
-		e.printJSON(store.IssuesJSON([]*store.Issue{iss}, ix, store.ArrayOpts{}))
-		return 0
-	}
-	printIssueLine(e, iss)
-	return 0
+	return e.renderStateChange(ids)
 }
 
 func (e *Env) cmdReopen(f *flags, operands []string) int {
-	id := idArg(operands)
-	if id == "" {
-		return e.failf("reopen needs an issue id")
+	ids := operandIDs(operands)
+	if len(ids) == 0 {
+		return e.usagef("reopen needs an issue id")
 	}
-	iss, ok := e.load(id)
-	if !ok {
-		return 1
+	for _, id := range ids {
+		iss, ok := e.load(id)
+		if !ok {
+			return 1
+		}
+		if err := e.Store.Reopen(iss, time.Now()); err != nil {
+			return e.fail(err)
+		}
 	}
-	if err := e.Store.Reopen(iss, time.Now()); err != nil {
-		return e.fail(err)
-	}
+	return e.renderStateChange(ids)
+}
+
+// renderStateChange emits the array of issue objects a close/reopen returns.
+func (e *Env) renderStateChange(ids []string) int {
 	ix, ok := e.index()
 	if !ok {
 		return 1
 	}
+	out := make([]*store.Issue, 0, len(ids))
+	for _, id := range ids {
+		if i, found := ix.Get(id); found {
+			out = append(out, i)
+		}
+	}
 	if e.json {
-		// bd's reopen presenter (like close) carries no derived counts.
-		e.printJSON(store.IssuesJSON([]*store.Issue{iss}, ix, store.ArrayOpts{}))
+		e.printJSON(store.IssuesJSON(out, ix))
 		return 0
 	}
-	printIssueLine(e, iss)
+	for _, i := range out {
+		printIssueLine(e, i)
+	}
 	return 0
 }
 
 func (e *Env) cmdDep(f *flags, operands []string) int {
 	if len(operands) < 2 {
-		return e.failf("usage: billy dep add|remove|list <id> [<other-id>]")
+		return e.usagef("usage: billy dep add|remove|list <id> [<other-id>]")
 	}
 	sub, id := operands[0], operands[1]
 	switch sub {
 	case "add":
 		if len(operands) < 3 {
-			return e.failf("usage: billy dep add <id> <depends-on-id>")
+			return e.usagef("usage: billy dep add <id> <depends-on-id>")
 		}
 		iss, ok := e.load(id)
 		if !ok {
@@ -192,32 +199,53 @@ func (e *Env) cmdDep(f *flags, operands []string) int {
 		if typ == "" {
 			typ = store.DepBlocks
 		}
+		typ = store.NormalizeDepType(typ)
+		target := operands[2]
+		if !e.Store.Exists(target) {
+			return e.failf("unknown dependency target: %s", target)
+		}
+		action := "unchanged"
 		if iss.AddDependency(store.Dependency{
-			DependsOnID: operands[2],
-			Type:        store.NormalizeDepType(typ),
+			DependsOnID: target,
+			Type:        typ,
 			CreatedAt:   store.NewT(time.Now()),
 			CreatedBy:   e.Actor,
 		}) {
+			action = "added"
 			iss.UpdatedAt = store.NewT(time.Now())
 			if err := e.Store.Save(iss); err != nil {
 				return e.fail(err)
 			}
 		}
-		// bd prints nothing on stdout here; MCP checks the exit code only.
+		if e.json {
+			e.printJSON(store.DepActionJSON(id, target, typ, action))
+		}
 		return 0
 	case "remove":
 		if len(operands) < 3 {
-			return e.failf("usage: billy dep remove <id> <depends-on-id>")
+			return e.usagef("usage: billy dep remove <id> <depends-on-id>")
 		}
 		iss, ok := e.load(id)
 		if !ok {
 			return 1
 		}
-		if iss.RemoveDependency(operands[2], f.last("type")) {
+		rawType := f.last("type")
+		rmType := rawType
+		if rmType != "" {
+			rmType = store.NormalizeDepType(rmType)
+		}
+		typ := store.NormalizeDepType(rawType)
+		target := operands[2]
+		action := "unchanged"
+		if iss.RemoveDependency(target, rmType) {
+			action = "removed"
 			iss.UpdatedAt = store.NewT(time.Now())
 			if err := e.Store.Save(iss); err != nil {
 				return e.fail(err)
 			}
+		}
+		if e.json {
+			e.printJSON(store.DepActionJSON(id, target, typ, action))
 		}
 		return 0
 	case "list":
@@ -230,7 +258,7 @@ func (e *Env) cmdDep(f *flags, operands []string) int {
 			return e.failf("issue not found: %s", id)
 		}
 		if e.json {
-			e.printJSON(store.DepListJSON(iss, ix))
+			e.printJSON(store.DepListJSON(iss, ix.Issues))
 			return 0
 		}
 		for _, d := range iss.Dependencies {
@@ -238,17 +266,17 @@ func (e *Env) cmdDep(f *flags, operands []string) int {
 		}
 		return 0
 	}
-	return e.failf("unknown dep subcommand %q", sub)
+	return e.usagef("unknown dep subcommand %q", sub)
 }
 
 func (e *Env) cmdComment(f *flags, operands []string) int {
 	id := idArg(operands)
 	if id == "" {
-		return e.failf("comment needs an issue id")
+		return e.usagef("comment needs an issue id")
 	}
 	text := textArg(operands, 1)
 	if text == "" {
-		return e.failf("comment needs text")
+		return e.usagef("comment needs text")
 	}
 	iss, ok := e.load(id)
 	if !ok {
@@ -271,7 +299,7 @@ func (e *Env) cmdComment(f *flags, operands []string) int {
 func (e *Env) cmdComments(f *flags, operands []string) int {
 	id := idArg(operands)
 	if id == "" {
-		return e.failf("comments needs an issue id")
+		return e.usagef("comments needs an issue id")
 	}
 	iss, ok := e.load(id)
 	if !ok {
@@ -282,7 +310,7 @@ func (e *Env) cmdComments(f *flags, operands []string) int {
 		return 0
 	}
 	for _, c := range iss.Comments {
-		e.printf("%s  %s  %s\n", c.CreatedAt.Sec(), c.Author, c.Text)
+		e.printf("%s  %s  %s\n", c.CreatedAt.Nano(), c.Author, c.Text)
 	}
 	return 0
 }
@@ -290,11 +318,11 @@ func (e *Env) cmdComments(f *flags, operands []string) int {
 func (e *Env) cmdNote(f *flags, operands []string) int {
 	id := idArg(operands)
 	if id == "" {
-		return e.failf("note needs an issue id")
+		return e.usagef("note needs an issue id")
 	}
 	text := textArg(operands, 1)
 	if text == "" {
-		return e.failf("note needs text")
+		return e.usagef("note needs text")
 	}
 	iss, ok := e.load(id)
 	if !ok {
@@ -309,8 +337,12 @@ func (e *Env) cmdNote(f *flags, operands []string) int {
 	if err := e.Store.Save(iss); err != nil {
 		return e.fail(err)
 	}
+	ix, ok := e.index()
+	if !ok {
+		return 1
+	}
 	if e.json {
-		e.printJSON(store.CreateJSON(iss))
+		e.printJSON(store.IssueJSON(iss, ix))
 		return 0
 	}
 	e.printf("✓ Note added to %s — %s\n", iss.ID, iss.Title)
@@ -337,20 +369,26 @@ func (e *Env) cmdImport(f *flags, operands []string) int {
 	if path == "" {
 		path = idArg(operands)
 	}
+	if path == "" {
+		return e.usagef("import needs a file path")
+	}
 	res, err := e.Store.ImportFile(path, os.Stdin)
 	if err != nil {
 		return e.fail(err)
 	}
 	if e.json {
-		e.printJSON(store.StatsJSON(store.Stats{}))
+		e.printJSON(store.ImportJSON(res.Imported, res.Skipped))
 		return 0
 	}
 	e.printf("imported %d issue(s), skipped %d\n", res.Imported, res.Skipped)
 	return 0
 }
 
-func (e *Env) cmdExport(f *flags) int {
+func (e *Env) cmdExport(f *flags, operands []string) int {
 	out := f.last("output")
+	if out == "" {
+		out = idArg(operands)
+	}
 	if out == "" {
 		n, err := e.Store.ExportJSONL(e.Stdout)
 		if err != nil {

@@ -19,7 +19,7 @@ const DirName = ".issues"
 const ConfigName = "config.json"
 
 // ErrNotInitialized means no .issues directory was found.
-var ErrNotInitialized = errors.New("no beads database found")
+var ErrNotInitialized = errors.New("no billy store found")
 
 // ErrNotFound means the requested issue has no file.
 var ErrNotFound = errors.New("issue not found")
@@ -45,13 +45,13 @@ func isDir(path string) bool {
 	return err == nil && fi.IsDir()
 }
 
-// Discover resolves the database directory: BILLY_DIR then BEADS_DIR name the
-// .issues directory directly, otherwise walk up from start looking for .issues.
+// Discover resolves the database directory: BILLY_DIR names the .issues
+// directory directly, otherwise walk up from start looking for .issues.
 func Discover(start string) (*Store, error) {
 	if start == "" {
 		start = "."
 	}
-	for _, name := range []string{"BILLY_DIR", "BEADS_DIR"} {
+	for _, name := range []string{"BILLY_DIR"} {
 		v := strings.TrimSpace(os.Getenv(name))
 		if v == "" {
 			continue
@@ -83,7 +83,7 @@ func Discover(start string) (*Store, error) {
 
 // DefaultDir is where `billy init` creates the database for a working dir.
 func DefaultDir(start string) string {
-	for _, name := range []string{"BILLY_DIR", "BEADS_DIR"} {
+	for _, name := range []string{"BILLY_DIR"} {
 		if v := strings.TrimSpace(os.Getenv(name)); v != "" {
 			abs, err := filepath.Abs(v)
 			if err == nil {
@@ -375,8 +375,8 @@ func randomBase36(n int) string {
 }
 
 // Claim takes ownership in ONE atomic write: assignee + status + started_at.
-// started_at is refreshed to the claim time so the lease shims derive from NOW
-// rather than a stale earlier claim.
+// started_at is refreshed to the claim time so a RE-CLAIM restarts the
+// in-progress clock rather than preserving a stale earlier claim.
 func (s *Store) Claim(i *Issue, actor string, now time.Time) error {
 	if i.Assignee == "" && actor != "" {
 		i.Assignee = actor

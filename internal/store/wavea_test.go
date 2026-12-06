@@ -42,12 +42,13 @@ func TestLosslessImportExtra(t *testing.T) {
 	if strings.Index(raw, `"metadata"`) > strings.Index(raw, `"due_at"`) {
 		t.Fatalf("unknown fields not after metadata:\n%s", raw)
 	}
-	// Extra must never leak into a CLI envelope.
+	// API.md: preserved unknown fields live ONLY in stored files and export —
+	// they MUST NOT appear in a CLI envelope.
 	ix := store.NewIndex([]*store.Issue{i})
-	env := store.IssuesJSON([]*store.Issue{i}, ix, store.ArrayOpts{Counts: true})
-	for _, banned := range []string{"due_at", "spec_id", "pinned"} {
+	env := store.IssuesJSON([]*store.Issue{i}, ix)
+	for _, banned := range []string{"due_at", "defer_until", "spec_id", "pinned", "gates"} {
 		if strings.Contains(env, banned) {
-			t.Fatalf("envelope leaked %q: %s", banned, env)
+			t.Fatalf("envelope leaked Extra field %q: %s", banned, env)
 		}
 	}
 	// Export then re-import must reproduce identical stored bytes.

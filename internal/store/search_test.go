@@ -93,7 +93,7 @@ func TestDoctorCleanStoreIsHealthy(t *testing.T) {
 	}
 	js := store.DoctorJSON(rep)
 	if !contains(js, `{"checks":[`) || !contains(js, `"healthy":true`) ||
-		!contains(js, `"schema_version":1`) || !contains(js, `"name":"config","status":"ok"`) {
+		!contains(js, `"name":"config","status":"ok"`) {
 		t.Fatalf("doctor json = %s", js)
 	}
 }

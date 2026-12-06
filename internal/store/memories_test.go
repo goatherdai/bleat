@@ -185,34 +185,34 @@ func TestInitWritesMemoriesGitignore(t *testing.T) {
 func TestMemoryEnvelopes(t *testing.T) {
 	cases := []struct{ name, got, want string }{
 		{"remember",
-			store.RememberJSON("remembered", "keep-diffs-small", "Keep diffs small"),
-			`{"action":"remembered","key":"keep-diffs-small","schema_version":1,"value":"Keep diffs small"}`},
+			store.RememberActionJSON(false, "keep-diffs-small", "Keep diffs small"),
+			`{"action":"created","key":"keep-diffs-small","value":"Keep diffs small"}`},
 		{"remember-updated",
-			store.RememberJSON("updated", "k", "v"),
-			`{"action":"updated","key":"k","schema_version":1,"value":"v"}`},
+			store.RememberActionJSON(true, "k", "v"),
+			`{"action":"updated","key":"k","value":"v"}`},
 		{"recall-found",
-			store.RecallJSON(true, "k", "v"),
-			`{"found":true,"key":"k","schema_version":1,"value":"v"}`},
+			store.RecallResultJSON(true, "k", "v"),
+			`{"found":true,"key":"k","value":"v"}`},
 		{"recall-missing",
-			store.RecallJSON(false, "k", ""),
-			`{"found":false,"key":"k","schema_version":1,"value":""}`},
+			store.RecallResultJSON(false, "k", ""),
+			`{"found":false,"key":"k","value":""}`},
 		{"forget",
-			store.ForgetJSON(true, "k"),
-			`{"deleted":"true","key":"k","schema_version":1}`},
+			store.ForgetResultJSON(true, "k"),
+			`{"deleted":true,"key":"k"}`},
 		{"forget-missing",
-			store.ForgetJSON(false, "k"),
-			`{"deleted":"false","key":"k","schema_version":1}`},
+			store.ForgetResultJSON(false, "k"),
+			`{"deleted":false,"key":"k"}`},
 		{"memories",
-			store.MemoriesJSON([]*store.Memory{{Key: "b", Value: "two"}, {Key: "a", Value: "one"}}),
-			`{"schema_version":1,"a":"one","b":"two"}`},
+			store.MemoriesArrayJSON([]*store.Memory{{Key: "b", Value: "two"}, {Key: "a", Value: "one"}}),
+			`[{"key":"b","value":"two"},{"key":"a","value":"one"}]`},
 	}
 	for _, c := range cases {
 		if c.got != c.want {
 			t.Errorf("%s envelope\n got: %s\nwant: %s", c.name, c.got, c.want)
 		}
 	}
-	// deleted must be a STRING, not a JSON bool (bd quirk).
-	if got := store.ForgetJSON(true, "k"); strings.Contains(got, `"deleted":true`) {
-		t.Fatalf("deleted rendered as a bool: %s", got)
+	// deleted must be a real JSON boolean (no string-"true").
+	if got := store.ForgetResultJSON(true, "k"); !strings.Contains(got, `"deleted":true`) {
+		t.Fatalf("deleted not a bool: %s", got)
 	}
 }

@@ -1,15 +1,17 @@
 ---
 name: git-native-issue-tracker
-description: Design for a standalone git-tracked issue tracker (bd-compatible CLI, beads-mcp reuse, one-way GitHub push sync) replacing Dolt-backed beads; parallel bd no-db trial.
+description: Design for a standalone git-tracked issue tracker with its own billy-native CLI/API (docs/API.md), one-way GitHub push sync, and a one-time bd import bridge. Coexists with beads; no interop goal.
 status: draft
 ---
 
 # billy — git-native issue tracker (design plan)
 
-Owner decisions (2026-12-06): **standalone tool only** (separate repo, bd-compatible CLI;
-yaah consumes it via the existing `beads-mcp` Python wrapper pointed at the new binary);
-**trial bd's `no-db` mode in parallel** with the build; **GitHub sync = one-way push first**.
-Working name `billy` (goat theme, short); name is bikesheddable, repo `goatherdai/billy`.
+Owner decisions (2026-12-06): **standalone tool only** — a distinct product with its
+OWN billy-native command/API surface (the contract is `docs/API.md`); interoperability
+and integration with beads are explicit NON-GOALS. billy **coexists** with beads; a
+one-time `billy import` of bd's JSONL is a migration bridge (input-only), never an
+ongoing interchange format. **GitHub sync = one-way push first.** Working name `billy`
+(goat theme, short); repo `goatherdai/billy`.
 
 ## Motivation (evidence from the 2026-12-06 audit)
 
@@ -28,10 +30,11 @@ Working name `billy` (goat theme, short); name is bikesheddable, repo `goatherda
 ## Goals / non-goals
 
 Goals: issues are git-tracked files that ride with checkouts/PRs/worktrees; no server,
-no Dolt, no DoltHub; bd-compatible CLI + `--json`; one-way GitHub push sync; lossless
-migration preserving existing IDs.
-Non-goals (v1): bidirectional GitHub merge, daemons/HTTP serve, multi-repo hydration,
-leases/heartbeats, wisps/ephemeral issues, Jira/Linear/etc., editing history rewriting.
+no Dolt, no DoltHub; a billy-native CLI with one deterministic `--json` schema everywhere
+(`docs/API.md`); one-way GitHub push sync; lossless one-time migration preserving IDs.
+Non-goals (v1): bd/beads interoperability or envelope compatibility (the bd surface was
+deliberately removed); bidirectional GitHub merge; daemons/HTTP serve; multi-repo
+hydration; leases/heartbeats; wisps/ephemeral issues; Jira/Linear/etc.; editing history.
 
 ## Storage spec
 
@@ -70,28 +73,25 @@ leases/heartbeats, wisps/ephemeral issues, Jira/Linear/etc., editing history rew
   optional `--if-digest` CAS. Cross-machine races = git non-fast-forward → pull/rebase/
   retry; file-per-issue makes this trivial.
 
-## CLI surface (bd-compatible)
+## CLI / API surface (billy-native)
 
-Verbs v1: `init`, `create`, `show`, `list`, `ready`, `blocked`, `update` (incl.
-`--claim`), `close`, `reopen`, `dep add|remove|list`, `comment`, `note`, `stats`,
-`search`, `remember`, `recall`, `where`, `prime`, `doctor`, `export`, `import`,
-`github push|status`. Every read verb supports `--json`. Exit codes match bd for
-read verbs: an uninitialised tree exits **1** with empty stdout (exit 3 belongs
-only to `bd hooks run`, never to a read verb). Global flags compatible with what
-`beads-mcp` passes (`--actor`, working-dir handling, `BEADS_*` env equivalents).
-`prime` emits the workflow context block (git-native wording). No interactive
-`edit` verb (skills forbid it anyway).
+The authoritative contract is **`docs/API.md`** (billy API v1). In summary: ONE issue
+schema emitted identically by every verb that returns issues (alphabetical keys,
+9-digit RFC3339 UTC timestamps, real booleans/numbers, always-present derived fields
+`is_blocked`/`blocked_by`/`dependency_count`/`dependent_count`/`comment_count`/`revision`);
+`dependencies` is ONE stored-edge form everywhere; the only view omission is that
+list-shaped verbs omit the `comments` array. Global flags: `--json`, `--actor`,
+`--dir` (init), `BILLY_DIR` env. Exit codes: 0 success, 1 general error, 2 usage/flag
+error, 3 not initialized (`Error: no billy store found` + hint). Verbs: `init`, `create`,
+`show`, `list`, `ready`, `blocked`, `update` (incl. `--claim`), `close`, `reopen`,
+`dep add|remove|list`, `comment`, `comments`, `note`, `stats`, `search`, `remember`,
+`recall`, `memories`, `forget`, `prime`, `doctor`, `where`, `import`, `export`, `version`.
+`prime` emits the git-native workflow block. No interactive `edit` verb.
 
-Verified bd query behaviour (live, bd 1.3.1) that billy mirrors exactly:
-
-- `ready` defaults to **100** rows and prints a stderr hint when truncated.
-- `list` has **no** default cap — bd help's "default 50" is a dead knob.
-- `search` defaults to **50** rows with **silent** truncation (no stderr hint),
-  matches TITLE and ID only, and includes closed issues.
-
-MCP compatibility gate (M2): run the real `beads-mcp` server against `billy` and
-exercise all 15 non-admin tools from a yaah session; admin tools (`validate`,
-`repair_deps`, …) map to `doctor` equivalents or return honest not-supported.
+billy's own query defaults (not bd mirroring): `ready` defaults to **100** rows with a
+stderr hint when truncated (`--limit 0` lifts it); `list` has **no** default cap;
+`search` defaults to **50** rows with silent truncation, matching TITLE and ID only and
+including closed issues.
 
 ## GitHub sync — phase 1 (one-way push)
 
@@ -131,11 +131,13 @@ exercise all 15 non-admin tools from a yaah session; admin tools (`validate`,
 - M0: this plan; create `goatherdai/billy` repo skeleton (Go, MIT OR Apache-2.0,
   stdlib-only deps + modernc.org/sqlite).
 - M1: store + core verbs + tests (create/show/list/ready/update/close/dep/comment).
-- M2: beads-mcp compatibility verified end-to-end from a yaah session; memories
-  decision finalized.
+- M2: CLI contract complete — every `docs/API.md` row pinned by `internal/cli`
+  contract tests, plus the agent skill gate (a yaah session drives billy via its own
+  commands). Memories decision finalized.
 - M3: migration tool + dry-run on the real 664-issue export.
 - M4: `github push` + `--dry-run` parity.
-- M5: cutover PR (config, skills, AGENTS.md), `.beads/` retirement plan.
+- M5: OPTIONAL coexistence — billy ships alongside beads; adopting it is a per-repo
+  choice, not a forced replacement (config/flip in a cutover PR only if a repo opts in).
 
 ## Risks
 

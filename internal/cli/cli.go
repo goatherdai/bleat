@@ -1,5 +1,3 @@
-// Package cli implements billy's bd-compatible command line: verb dispatch,
-// bd-shaped flag parsing, and the JSON envelopes beads-mcp consumes.
 package cli
 
 import (
@@ -8,14 +6,12 @@ import (
 	"io"
 	"os"
 	"strconv"
-	"strings"
 
 	"github.com/goatherdai/billy/internal/store"
 )
 
-// Version is the bd-compatibility declaration; the MCP gate parses the first
-// semver out of `billy version` and requires >= 0.9.0.
-const Version = "bd version 1.3.1-billy.0 (spike)"
+// Version is billy's own version string.
+const Version = "billy version 0.1.0"
 
 // Env is the process environment a command runs against.
 type Env struct {
@@ -40,7 +36,8 @@ func DefaultEnv() *Env {
 	return &Env{Stdout: os.Stdout, Stderr: os.Stderr, Cwd: cwd, Actor: actor}
 }
 
-// Run dispatches one command line and returns the process exit code.
+// Run dispatches one command line and returns the process exit code:
+// 0 success, 1 general error, 2 usage/flag error, 3 not initialized.
 func Run(args []string, env *Env) int {
 	if env.Stdout == nil {
 		env.Stdout = io.Discard
@@ -50,21 +47,24 @@ func Run(args []string, env *Env) int {
 	}
 	if len(args) == 0 {
 		env.usage()
-		return 1
+		return 2
 	}
 	f := parseArgs(args)
 	if len(f.problems) > 0 {
 		for _, p := range f.problems {
 			fmt.Fprintf(env.Stderr, "Error: %s\n", p)
 		}
-		return 1
+		return 2
 	}
 	if a := f.last("actor"); a != "" {
 		env.Actor = a
 	}
 	env.json = f.truthy("json")
+	if f.truthy("help") || f.truthy("h") {
+		env.usage()
+		return 0
+	}
 	if len(f.positional) == 0 {
-		// A flags-only argv (e.g. `billy --json`) has no verb; never index it.
 		switch {
 		case f.truthy("help") || f.truthy("h"):
 			env.usage()
@@ -74,7 +74,7 @@ func Run(args []string, env *Env) int {
 			return 0
 		default:
 			env.usage()
-			return 1
+			return 2
 		}
 	}
 	verb := f.positional[0]
@@ -88,26 +88,23 @@ func Run(args []string, env *Env) int {
 		env.usage()
 		return 0
 	}
+	if f.present("dir") && verb != "init" {
+		return env.usagef("--dir is only valid for init")
+	}
 
-	// The same registry drives the unknown-verb check, discovery and dispatch,
-	// so the verb set lives in exactly one place. An unknown verb is rejected
-	// BEFORE discovery so a typo in an uninitialised tree reports the typo, not
-	// "no beads database found".
 	cmd, ok := commands[verb]
 	if !ok {
 		fmt.Fprintf(env.Stderr, "Error: unknown command %q\n", verb)
 		env.usage()
-		return 1
+		return 2
 	}
 	if cmd.needsStore {
 		st, err := store.Discover(env.Cwd)
 		if err != nil {
 			if errors.Is(err, store.ErrNotInitialized) {
-				env.notInitialized()
-				return 1
+				return env.notInitialized()
 			}
-			env.fail(err)
-			return 1
+			return env.fail(err)
 		}
 		env.Store = st
 	}
@@ -120,9 +117,7 @@ type command struct {
 	needsStore bool
 }
 
-// commands is the single verb registry. init and where resolve their own store
-// (init creates it, where inspects it), so they are the only primaries that
-// skip the shared discovery step.
+// commands is the single verb registry.
 var commands = map[string]command{
 	"init":     {func(e *Env, f *flags, ops []string) int { return e.cmdInit(f, ops) }, false},
 	"where":    {func(e *Env, _ *flags, _ []string) int { return e.cmdWhere() }, false},
@@ -140,7 +135,7 @@ var commands = map[string]command{
 	"note":     {func(e *Env, f *flags, ops []string) int { return e.cmdNote(f, ops) }, true},
 	"stats":    {func(e *Env, f *flags, _ []string) int { return e.cmdStats(f) }, true},
 	"import":   {func(e *Env, f *flags, ops []string) int { return e.cmdImport(f, ops) }, true},
-	"export":   {func(e *Env, f *flags, _ []string) int { return e.cmdExport(f) }, true},
+	"export":   {func(e *Env, f *flags, ops []string) int { return e.cmdExport(f, ops) }, true},
 	"search":   {func(e *Env, f *flags, ops []string) int { return e.cmdSearch(f, ops) }, true},
 	"remember": {func(e *Env, f *flags, ops []string) int { return e.cmdRemember(f, ops) }, true},
 	"recall":   {func(e *Env, f *flags, ops []string) int { return e.cmdRecall(f, ops) }, true},
@@ -151,55 +146,50 @@ var commands = map[string]command{
 }
 
 func (e *Env) usage() {
-	fmt.Fprintln(e.Stderr, "billy — git-native, bd-compatible issue tracker")
+	fmt.Fprintln(e.Stderr, "billy — a git-native issue tracker")
 	fmt.Fprintln(e.Stderr, "")
 	fmt.Fprintln(e.Stderr, "  init --prefix=<p>                    create .issues/")
-	fmt.Fprintln(e.Stderr, "  create --title=<t> [flags]           new issue")
-	fmt.Fprintln(e.Stderr, "  show|comments <id>                   read one issue")
+	fmt.Fprintln(e.Stderr, "  create <title> [flags]               new issue")
+	fmt.Fprintln(e.Stderr, "  show|comments <id>...                read issues")
 	fmt.Fprintln(e.Stderr, "  list|ready|blocked [filters]         query issues")
 	fmt.Fprintln(e.Stderr, "  update <id> [--claim]                modify an issue")
-	fmt.Fprintln(e.Stderr, "  close <id> [--reason=<r>]            close an issue")
-	fmt.Fprintln(e.Stderr, "  reopen <id>                          reopen an issue")
+	fmt.Fprintln(e.Stderr, "  close|reopen <id>...                 state changes")
 	fmt.Fprintln(e.Stderr, "  dep add|remove|list <id> [<other>]   dependency edges")
 	fmt.Fprintln(e.Stderr, "  comment|note <id> <text>             append prose")
 	fmt.Fprintln(e.Stderr, "  search <query> [--status= --label=]  title/id substring search")
 	fmt.Fprintln(e.Stderr, "  remember <text> [--key=<k>]          store a memory")
 	fmt.Fprintln(e.Stderr, "  recall|forget <key>                  read or delete a memory")
 	fmt.Fprintln(e.Stderr, "  memories [keyword]                   list memories")
-	fmt.Fprintln(e.Stderr, "  prime                                workflow context block")
-	fmt.Fprintln(e.Stderr, "  doctor                               integrity checks")
-	fmt.Fprintln(e.Stderr, "  stats | import | export | where | version")
+	fmt.Fprintln(e.Stderr, "  prime | doctor | stats | where | version")
+	fmt.Fprintln(e.Stderr, "  import <file.jsonl> | export [file]  JSONL interchange")
 }
 
-// notInitialized mirrors bd's uninitialized contract: exit 1, empty stdout,
-// this stderr. (Exit 3 belongs to `bd hooks run`, not to read verbs.)
-func (e *Env) notInitialized() {
-	fmt.Fprintln(e.Stderr, "Error: no beads database found")
-	fmt.Fprintln(e.Stderr, "Hint: run 'billy where' to inspect the resolved workspace, or 'billy init' to create a new database")
-	fmt.Fprintln(e.Stderr, "      or set BEADS_DIR to point to your .issues directory")
+// notInitialized is the not-initialized contract: exit 3, this stderr.
+func (e *Env) notInitialized() int {
+	fmt.Fprintln(e.Stderr, "Error: no billy store found")
+	fmt.Fprintln(e.Stderr, "Hint: run 'billy init' to create .issues/, or set BILLY_DIR to point at it")
+	return 3
 }
 
-// fail reports a normal command error.
+// fail reports a normal command error (exit 1).
 func (e *Env) fail(err error) int {
 	fmt.Fprintf(e.Stderr, "Error: %v\n", err)
 	return 1
 }
 
+// failf reports a normal command error (exit 1).
 func (e *Env) failf(format string, a ...any) int {
 	fmt.Fprintf(e.Stderr, "Error: "+format+"\n", a...)
 	return 1
 }
 
-// needOperands guards the positional contract of a verb.
-func (e *Env) needOperands(operands []string, n int, verb string) bool {
-	if len(operands) < n {
-		e.failf("%s needs %d argument(s)", verb, n)
-		return false
-	}
-	return true
+// usagef reports a usage/flag error (exit 2).
+func (e *Env) usagef(format string, a ...any) int {
+	fmt.Fprintf(e.Stderr, "Error: "+format+"\n", a...)
+	return 2
 }
 
-// load fetches one issue or reports the bd-ish not-found error.
+// load fetches one issue or reports the not-found error.
 func (e *Env) load(id string) (*store.Issue, bool) {
 	i, err := e.Store.Load(id)
 	if err != nil {
@@ -219,32 +209,29 @@ func (e *Env) index() (*store.Index, bool) {
 	return store.NewIndex(issues), true
 }
 
-func (e *Env) printJSON(s string) {
-	fmt.Fprintln(e.Stdout, s)
-}
+func (e *Env) printJSON(s string) { fmt.Fprintln(e.Stdout, s) }
 
 func (e *Env) cmdWhere() int {
 	st, err := store.Discover(e.Cwd)
 	if err != nil {
 		if errors.Is(err, store.ErrNotInitialized) {
-			e.notInitialized()
-			return 1
+			return e.notInitialized()
 		}
-		e.fail(err)
-		return 1
+		return e.fail(err)
 	}
 	cfg, err := st.Config()
 	if err != nil {
-		e.fail(err)
-		return 1
+		return e.fail(err)
+	}
+	issues, err := st.LoadAll()
+	if err != nil {
+		return e.fail(err)
 	}
 	if e.json {
-		// bd's shape, alphabetical. billy has no separate database file: files
-		// ARE the store, so both path and database_path name the .issues dir.
-		e.printJSON(fmt.Sprintf(`{"database_path":%q,"path":%q,"prefix":%q,"schema_version":1}`, st.Dir, st.Dir, cfg.Prefix))
+		e.printJSON(store.WhereJSON(st.Dir, cfg.Prefix, len(issues)))
 		return 0
 	}
-	fmt.Fprintf(e.Stdout, "billy database: %s (prefix: %s)\n", st.Dir, cfg.Prefix)
+	fmt.Fprintf(e.Stdout, "billy store: %s (prefix: %s, %d issue(s))\n", st.Dir, cfg.Prefix, len(issues))
 	return 0
 }
 
@@ -254,7 +241,6 @@ func parseIntFlag(f *flags, name string) (*int, error) {
 	if raw == "" {
 		return nil, nil
 	}
-	raw = strings.TrimPrefix(strings.TrimPrefix(raw, "P"), "p")
 	n, err := strconv.Atoi(raw)
 	if err != nil {
 		return nil, fmt.Errorf("invalid --%s value %q", name, f.last(name))

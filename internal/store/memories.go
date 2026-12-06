@@ -68,21 +68,9 @@ func Slugify(text string) string {
 	return strings.Trim(b.String(), "-")
 }
 
-// reservedMemoryKeys are names MemoriesJSON emits itself into the flat map; a
-// memory stored under one would produce a DUPLICATE JSON key. Only
-// schema_version collides: "key" and "value" are legal map members here (the
-// flat memories map emits neither), so they remain valid memory keys.
-var reservedMemoryKeys = map[string]bool{
-	"schema_version": true,
-}
-
-// validMemoryKey keeps a key usable as a filename inside memories/ and out of
-// the flat memories map's reserved member names.
+// validMemoryKey keeps a key usable as a filename inside memories/.
 func validMemoryKey(k string) bool {
 	if k == "" || len(k) > maxKeyLen || strings.HasPrefix(k, ".") || strings.Contains(k, "..") {
-		return false
-	}
-	if reservedMemoryKeys[k] {
 		return false
 	}
 	for _, r := range k {
@@ -247,48 +235,4 @@ func (s *Store) MemoriesIgnored() bool {
 		}
 	}
 	return false
-}
-
-// RememberJSON renders the remember envelope: one object, alphabetical keys.
-func RememberJSON(action, key, value string) string {
-	var o []kv
-	o = addKV(o, "action", jsonStr(action), true)
-	o = addKV(o, "key", jsonStr(key), true)
-	o = addKV(o, "schema_version", jsonInt(SchemaVersion), true)
-	o = addKV(o, "value", jsonStr(value), true)
-	return renderObject(o, false, 0)
-}
-
-// RecallJSON renders the recall envelope; found=false still exits 0.
-func RecallJSON(found bool, key, value string) string {
-	var o []kv
-	o = addKV(o, "found", jsonBool(found), true)
-	o = addKV(o, "key", jsonStr(key), true)
-	o = addKV(o, "schema_version", jsonInt(SchemaVersion), true)
-	o = addKV(o, "value", jsonStr(value), true)
-	return renderObject(o, false, 0)
-}
-
-// ForgetJSON renders the forget envelope. deleted is the STRING "true"/"false",
-// not a bool: a verified bd 1.3.1 quirk.
-func ForgetJSON(deleted bool, key string) string {
-	var o []kv
-	o = addKV(o, "deleted", jsonStr(jsonBool(deleted)), true)
-	o = addKV(o, "key", jsonStr(key), true)
-	o = addKV(o, "schema_version", jsonInt(SchemaVersion), true)
-	return renderObject(o, false, 0)
-}
-
-// MemoriesJSON renders the flat memories map: schema_version first, then every
-// key/value pair in sorted key order.
-func MemoriesJSON(ms []*Memory) string {
-	sorted := make([]*Memory, len(ms))
-	copy(sorted, ms)
-	sort.Slice(sorted, func(a, b int) bool { return sorted[a].Key < sorted[b].Key })
-	var o []kv
-	o = addKV(o, "schema_version", jsonInt(SchemaVersion), true)
-	for _, m := range sorted {
-		o = append(o, kv{k: m.Key, v: jsonStr(m.Value)})
-	}
-	return renderObject(o, false, 0)
 }

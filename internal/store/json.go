@@ -129,33 +129,13 @@ func renderList(items [][]kv, pretty bool, indent int) string {
 	return b.String()
 }
 
-// rawDepKV renders a stored edge the way bd's list/ready envelopes do.
-func rawDepKV(owner string, d Dependency) []kv {
-	var o []kv
-	o = addKV(o, "issue_id", jsonStr(owner), true)
-	o = addKV(o, "depends_on_id", jsonStr(d.DependsOnID), true)
-	o = addKV(o, "type", jsonStr(d.Type), true)
-	o = addKV(o, "created_at", jsonStr(d.CreatedAt.Sec()), !d.CreatedAt.IsZero())
-	o = addKV(o, "created_by", jsonStr(d.CreatedBy), d.CreatedBy != "")
-	o = addKV(o, "metadata", jsonStr("{}"), true)
-	return o
-}
-
-// storedDepKV renders an edge in the stored form: the dependent's own id is
-// implicit, so issue_id/metadata are envelope-only.
-func storedDepKV(d Dependency) []kv {
-	var o []kv
-	o = addKV(o, "depends_on_id", jsonStr(d.DependsOnID), d.DependsOnID != "")
-	o = addKV(o, "type", jsonStr(d.Type), d.Type != "")
-	o = addKV(o, "created_at", jsonStr(d.CreatedAt.Nano()), !d.CreatedAt.IsZero())
-	o = addKV(o, "created_by", jsonStr(d.CreatedBy), d.CreatedBy != "")
-	return o
-}
-
-// commentKV renders a stored comment (file order).
-func commentKV(c Comment) []kv {
+// commentKV is the ONE comment builder. issue_id is the envelope-only field
+// (implicit in a stored file, so pass "" there); every other field and its
+// order is defined here once, so adding a field is a one-place edit.
+func commentKV(c Comment, issueID string) []kv {
 	var o []kv
 	o = addKV(o, "id", jsonStr(c.ID), c.ID != "")
+	o = addKV(o, "issue_id", jsonStr(issueID), issueID != "")
 	o = addKV(o, "author", jsonStr(c.Author), c.Author != "")
 	o = addKV(o, "text", jsonStr(c.Text), c.Text != "")
 	o = addKV(o, "created_at", jsonStr(c.CreatedAt.Nano()), !c.CreatedAt.IsZero())
@@ -236,12 +216,12 @@ func storedKV(i *Issue, withType, pretty bool) []kv {
 	o = addKV(o, "labels", jsonStrs(i.Labels), len(i.Labels) > 0)
 	deps := make([][]kv, 0, len(i.Dependencies))
 	for _, d := range i.Dependencies {
-		deps = append(deps, storedDepKV(d))
+		deps = append(deps, depEdgeKV(d.DependsOnID, d))
 	}
 	o = addKV(o, "dependencies", renderList(deps, pretty, 1), len(deps) > 0)
 	comments := make([][]kv, 0, len(i.Comments))
 	for _, c := range i.Comments {
-		comments = append(comments, commentKV(c))
+		comments = append(comments, commentKV(c, ""))
 	}
 	o = addKV(o, "comments", renderList(comments, pretty, 1), len(comments) > 0)
 	if i.EstimatedMinutes != nil {

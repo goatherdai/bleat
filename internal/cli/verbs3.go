@@ -1,23 +1,19 @@
 package cli
 
 import (
-	"strconv"
-	"strings"
 	"time"
 
 	"github.com/goatherdai/billy/internal/store"
 )
 
-// searchDefaultLimit is bd's silent default: verified live — 50 rows, no
-// stderr truncation hint (unlike ready).
+// searchDefaultLimit is billy's silent default for search: 50 rows, no hint.
 const searchDefaultLimit = 50
 
-// cmdSearch implements B1: substring match over TITLE and ID only, every status
-// by default, default limit 50 with silent truncation.
+// cmdSearch: substring match over TITLE and ID, every status by default.
 func (e *Env) cmdSearch(f *flags, operands []string) int {
 	query := textArg(operands, 0)
 	if query == "" {
-		return e.failf("search needs a query")
+		return e.usagef("search needs a query")
 	}
 	ix, ok := e.index()
 	if !ok {
@@ -29,16 +25,16 @@ func (e *Env) cmdSearch(f *flags, operands []string) int {
 		Sort:     f.last("sort"),
 	}
 	limit := searchDefaultLimit
-	if f.present("limit") {
-		n, err := strconv.Atoi(strings.TrimSpace(f.last("limit")))
-		if err != nil || n < 0 {
-			return e.failf("invalid --limit value %q", f.last("limit"))
-		}
-		limit = n // 0 lifts the cap
+	val, present, err := limitFrom(f)
+	if err != nil {
+		return e.usagef("%v", err)
+	}
+	if present {
+		limit = val // 0 lifts the cap
 	}
 	issues := ix.Search(query, flt, limit)
 	if e.json {
-		e.printJSON(store.IssuesJSON(issues, ix, store.ArrayOpts{Counts: true}))
+		e.printJSON(store.IssuesJSON(issues, ix))
 		return 0
 	}
 	for _, i := range issues {
@@ -47,23 +43,18 @@ func (e *Env) cmdSearch(f *flags, operands []string) int {
 	return 0
 }
 
-// cmdRemember implements B2: store a memory, slugifying the text for the key
-// unless --key names one. An existing key is updated in place.
+// cmdRemember stores a memory, deriving the key from the text unless --key.
 func (e *Env) cmdRemember(f *flags, operands []string) int {
 	text := textArg(operands, 0)
 	if text == "" {
-		return e.failf("remember needs text")
+		return e.usagef("remember needs text")
 	}
 	m, existed, err := e.Store.Remember(text, f.last("key"), time.Now())
 	if err != nil {
 		return e.fail(err)
 	}
-	action := "remembered"
-	if existed {
-		action = "updated"
-	}
 	if e.json {
-		e.printJSON(store.RememberJSON(action, m.Key, m.Value))
+		e.printJSON(store.RememberActionJSON(existed, m.Key, m.Value))
 		return 0
 	}
 	if existed {
@@ -74,11 +65,11 @@ func (e *Env) cmdRemember(f *flags, operands []string) int {
 	return 0
 }
 
-// cmdRecall implements B3: found=false is NOT an error (exit 0).
+// cmdRecall: found=false is NOT an error (exit 0).
 func (e *Env) cmdRecall(f *flags, operands []string) int {
 	key := idArg(operands)
 	if key == "" {
-		return e.failf("recall needs a memory key")
+		return e.usagef("recall needs a memory key")
 	}
 	m, found, err := e.Store.LoadMemory(key)
 	if err != nil {
@@ -89,7 +80,7 @@ func (e *Env) cmdRecall(f *flags, operands []string) int {
 		value = m.Value
 	}
 	if e.json {
-		e.printJSON(store.RecallJSON(found, key, value))
+		e.printJSON(store.RecallResultJSON(found, key, value))
 		return 0
 	}
 	if !found {
@@ -100,15 +91,14 @@ func (e *Env) cmdRecall(f *flags, operands []string) int {
 	return 0
 }
 
-// cmdMemories implements B4: a flat map of key -> value, optionally filtered by
-// a keyword (substring over key OR value; an assumption, see SPIKE.md).
+// cmdMemories lists memories as an ARRAY of objects.
 func (e *Env) cmdMemories(f *flags, operands []string) int {
 	mems, err := e.Store.SearchMemories(textArg(operands, 0))
 	if err != nil {
 		return e.fail(err)
 	}
 	if e.json {
-		e.printJSON(store.MemoriesJSON(mems))
+		e.printJSON(store.MemoriesArrayJSON(mems))
 		return 0
 	}
 	for _, m := range mems {
@@ -117,19 +107,18 @@ func (e *Env) cmdMemories(f *flags, operands []string) int {
 	return 0
 }
 
-// cmdForget implements B5: deleted is the STRING "true"/"false" and a missing
-// key still exits 0.
+// cmdForget: deleted is a real boolean; a missing key still exits 0.
 func (e *Env) cmdForget(f *flags, operands []string) int {
 	key := idArg(operands)
 	if key == "" {
-		return e.failf("forget needs a memory key")
+		return e.usagef("forget needs a memory key")
 	}
 	deleted, err := e.Store.Forget(key)
 	if err != nil {
 		return e.fail(err)
 	}
 	if e.json {
-		e.printJSON(store.ForgetJSON(deleted, key))
+		e.printJSON(store.ForgetResultJSON(deleted, key))
 		return 0
 	}
 	if !deleted {
@@ -140,7 +129,7 @@ func (e *Env) cmdForget(f *flags, operands []string) int {
 	return 0
 }
 
-// cmdDoctor implements B7: exit 1 only when a check FAILS; warnings pass.
+// cmdDoctor: exit 1 only when a check FAILS; warnings pass.
 func (e *Env) cmdDoctor(f *flags) int {
 	rep, err := e.Store.Doctor()
 	if err != nil {
