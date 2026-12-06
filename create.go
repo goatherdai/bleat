@@ -62,17 +62,17 @@ func (s *Store) Create(spec CreateSpec, now time.Time) (*Issue, error) {
 		return nil, err
 	}
 	providedID := strings.TrimSpace(spec.ID)
-	var forward, reverse []depSpec
+	var forward, reverse []DepSpec
 	for _, raw := range spec.Deps {
 		for _, part := range strings.Split(raw, ",") {
-			sp := parseDepSpec(part)
-			if sp.id == "" || sp.id == providedID {
+			sp := ParseDepSpec(part)
+			if sp.ID == "" || sp.ID == providedID {
 				continue
 			}
-			if !s.Exists(sp.id) {
-				return nil, fmt.Errorf("unknown dependency target: %s", sp.id)
+			if !s.Exists(sp.ID) {
+				return nil, fmt.Errorf("unknown dependency target: %s", sp.ID)
 			}
-			if sp.reverse {
+			if sp.Reverse {
 				reverse = append(reverse, sp)
 			} else {
 				forward = append(forward, sp)
@@ -119,7 +119,7 @@ func (s *Store) Create(spec CreateSpec, now time.Time) (*Issue, error) {
 	}
 	for _, sp := range forward {
 		iss.AddDependency(store.Dependency{
-			DependsOnID: sp.id, Type: sp.typ,
+			DependsOnID: sp.ID, Type: sp.Type,
 			CreatedAt: store.NewT(now), CreatedBy: spec.Actor,
 		})
 	}
@@ -141,7 +141,7 @@ func (s *Store) Create(spec CreateSpec, now time.Time) (*Issue, error) {
 	// issue file (reserved OR explicitly written).
 	reverseIssues := make([]*Issue, 0, len(reverse))
 	for _, sp := range reverse {
-		other, err := s.Load(sp.id)
+		other, err := s.Load(sp.ID)
 		if err != nil {
 			rollback()
 			return nil, err
@@ -174,34 +174,47 @@ func (s *Store) Create(spec CreateSpec, now time.Time) (*Issue, error) {
 	return iss, nil
 }
 
-// depSpec is one parsed deps entry, matching the CLI's parseDepSpec.
-type depSpec struct {
-	id       string
-	typ      string
-	explicit bool
-	reverse  bool
+// DepSpec is one parsed deps entry in the CLI's `id` / `type:id` spec
+// syntax. ParseDepSpec is the ONE parse step shared by Create and
+// internal/cli's cmdCreate, so the spec PARSING cannot drift between
+// surfaces; create's comma-split, self-skip, partition and reverse-write
+// policy still lives in both.
+//
+// Construct via ParseDepSpec, never by hand: Reverse is DERIVED (true iff
+// a `blocks:` prefix was parsed), so a hand-built DepSpec{ID: ..., Type: ...}
+// silently gets Reverse=false and stores the edge on the wrong issue —
+// the same trap as a hand-built Index (see types.go). Reverse marks a
+// `blocks:` spec, whose edge is stored on the target instead.
+type DepSpec struct {
+	ID      string
+	Type    string
+	Reverse bool
 }
 
-func parseDepSpec(raw string) depSpec {
-	spec := depSpec{id: strings.TrimSpace(raw), typ: store.DepBlocks}
-	if spec.id == "" {
+// ParseDepSpec parses one deps entry: a bare id defaults to blocks; a
+// `type:id` prefix selects the (normalized) dependency type, and `blocks:`
+// reverses the edge onto the target.
+func ParseDepSpec(raw string) DepSpec {
+	spec := DepSpec{ID: strings.TrimSpace(raw), Type: store.DepBlocks}
+	if spec.ID == "" {
 		return spec
 	}
-	if k, v, ok := strings.Cut(spec.id, ":"); ok {
-		spec.explicit = true
-		spec.typ = strings.ToLower(strings.TrimSpace(k))
-		spec.id = strings.TrimSpace(v)
+	explicit := false
+	if k, v, ok := strings.Cut(spec.ID, ":"); ok {
+		explicit = true
+		spec.Type = strings.ToLower(strings.TrimSpace(k))
+		spec.ID = strings.TrimSpace(v)
 	}
-	if !spec.explicit {
-		spec.typ = store.DepBlocks
+	if !explicit {
+		spec.Type = store.DepBlocks
 		return spec
 	}
-	switch spec.typ {
+	switch spec.Type {
 	case "blocks":
-		spec.reverse = true
+		spec.Reverse = true
 	case "", "blocked-by", "blocked_by", "depends-on", "depends_on", "depends":
-		spec.typ = store.DepBlocks
+		spec.Type = store.DepBlocks
 	}
-	spec.typ = store.NormalizeDepType(spec.typ)
+	spec.Type = store.NormalizeDepType(spec.Type)
 	return spec
 }

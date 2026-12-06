@@ -166,11 +166,21 @@ Verb-level composition now lives in the facade (M6): `Create`/`Update`
 (the CLI's defaults, presence semantics and validation messages),
 `AddDep`/`RemoveDep` achieved-semantics, `DefaultListFilter`/
 `DefaultReadyFilter`, the ready/search default-limit policy
-(`ReadyDefaultLimit`/`SearchDefaultLimit`/`CapReady`/`ValidateLimit`) and
-`Where` assembly, alongside the earlier faithful conveniences (`AddComment`,
-`AddNote`, `Index`, `Ready`, `Blocked`, `List`, `Search`, `Stats`). The CLI
-keeps its own flag-shaped implementations; the facade copies the POLICY
-(CLI-adapted messages, defaults, achieved outcomes) and the parity tests in
+(`ReadyDefaultLimit`/`SearchDefaultLimit`/`CapReady`/`ValidateLimit`),
+`Where` assembly, the shared `--deps` parse step (`DepSpec`/`ParseDepSpec`)
+and the close/reopen gather (`StateChangeIssues`), alongside the earlier
+faithful conveniences (`AddComment`, `AddNote`, `Index`, `Ready`, `Blocked`,
+`List`, `Search`, `Stats`). The CLI keeps its own flag-shaped
+implementations but delegates three policy steps to the facade (bleat-772t):
+`cmdCreate` parses `--deps` through `ParseDepSpec`, `filterFrom` fills the
+empty-status default through `DefaultReadyFilter`/`DefaultListFilter`, and
+`renderStateChange` gathers through `StateChangeIssues` over its own index.
+The update verb's error WORDING stays DELIBERATELY split — CLI flag
+spellings vs flag-free facade messages (docs/MCP.md, Errors) — guarded by
+`internal/cli/update_drift_test.go`, which pins both policies to the same
+accept/reject and exit-class outcomes without unifying the wording; do not
+"finish" that dedup. Otherwise the facade copies the POLICY (CLI-adapted
+messages, defaults, achieved outcomes) and the parity tests in
 `internal/mcp` pin the two surfaces to the same envelope bytes. Version
 reporting stays in `internal/cli` (ldflags/build-info resolution); the CLI
 passes the effective version INTO the MCP server, which never imports cli

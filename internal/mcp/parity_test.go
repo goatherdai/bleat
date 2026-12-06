@@ -12,10 +12,12 @@ package mcp_test
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"strings"
 	"testing"
 
+	"github.com/goatherdai/bleat"
 	"github.com/goatherdai/bleat/internal/cli"
 	bleatmcp "github.com/goatherdai/bleat/internal/mcp"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
@@ -234,25 +236,52 @@ func TestMemoryParity(t *testing.T) {
 	}
 }
 
-// The ready cap is ONE shared predicate (bleat.CapReady): with >100 ready
-// issues both surfaces emit the same 100-row envelope, the MCP diagnostics
-// channel carries the CLI's verbatim hint, and limit 0 lifts the cap on
-// both surfaces with no hint.
+// The ready cap is ONE shared predicate (bleat.CapReady): with more than
+// ReadyDefaultLimit ready issues both surfaces emit the same capped envelope,
+// the MCP diagnostics channel carries the CLI's verbatim hint, and limit 0
+// lifts the cap on both surfaces with no hint. The hint's FULL total is the
+// ListReady-bypass discriminator (bleat-772t): a surface that baked the cap
+// into Filter.Limit would truncate inside ListReady and could never report
+// the full ready total — so the hint proves the filter was uncapped and
+// CapReady did the cut. Numbers derive from bleat.ReadyDefaultLimit so
+// raising the policy constant cannot break this test with a stale "want 100".
 func TestReadyCapParity(t *testing.T) {
 	p := newPair(t)
-	for i := 0; i < 105; i++ {
+	total := bleat.ReadyDefaultLimit + 5
+	for i := 0; i < total; i++ {
 		p.mustCLI(t, "create", fmt.Sprintf("issue %03d", i), "--id", fmt.Sprintf("bt-r%03d", i), "--json")
 	}
+	hint := fmt.Sprintf("Showing %d of %d ready issues. Use --limit 0 for all.", bleat.ReadyDefaultLimit, total)
+	count := func(t *testing.T, raw string) int {
+		t.Helper()
+		var rows []json.RawMessage
+		if err := json.Unmarshal([]byte(raw), &rows); err != nil {
+			t.Fatalf("ready envelope not an array: %v\n%s", err, raw)
+		}
+		return len(rows)
+	}
 	want := p.mustCLI(t, "ready", "--json")
+	if n := count(t, want); n != bleat.ReadyDefaultLimit {
+		t.Fatalf("cli default ready rows=%d, want %d", n, bleat.ReadyDefaultLimit)
+	}
+	if !strings.Contains(p.errb.String(), hint) {
+		t.Fatalf("cli hint = %q, want %q", p.errb.String(), hint)
+	}
 	got := p.mustCall(t, "ready", map[string]any{})
 	if got != want {
 		t.Fatalf("ready cap parity differs (cli %d bytes, mcp %d bytes)", len(want), len(got))
 	}
-	if !strings.Contains(p.diag.String(), "Showing 100 of 105 ready issues. Use --limit 0 for all.") {
+	if !strings.Contains(p.diag.String(), hint) {
 		t.Fatalf("diag hint = %q, want the CLI's verbatim wording", p.diag.String())
 	}
 	p.diag.Reset()
 	want = p.mustCLI(t, "ready", "--limit", "0", "--json")
+	if n := count(t, want); n != total {
+		t.Fatalf("cli --limit 0 rows=%d, want %d", n, total)
+	}
+	if strings.Contains(p.errb.String(), "Showing") {
+		t.Fatalf("cli --limit 0 emitted a cap hint: %q", p.errb.String())
+	}
 	got = p.mustCall(t, "ready", map[string]any{"limit": 0})
 	if got != want {
 		t.Fatalf("ready limit-0 parity differs (cli %d bytes, mcp %d bytes)", len(want), len(got))

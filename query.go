@@ -55,6 +55,24 @@ func ValidateLimit(n int) error {
 	return nil
 }
 
+// StateChangeIssues gathers the close/reopen result over a caller-supplied
+// index: the found issues for ids, in ids order, missing ids SKIPPED —
+// unlike the show gather (cmdShow / MCP show), which ERRORS on a missing
+// id; the two policies are deliberately different, do not unify them. It is
+// the ONE gather shared by the CLI's renderStateChange and the MCP
+// close/reopen tools (each acquires its own fresh index); render it with
+// ShowJSON — object verbs include comments (the view rule omits them only
+// on list-shaped verbs).
+func StateChangeIssues(ix *Index, ids []string) []*Issue {
+	out := make([]*Issue, 0, len(ids))
+	for _, id := range ids {
+		if i, found := ix.Get(id); found {
+			out = append(out, i)
+		}
+	}
+	return out
+}
+
 // WhereInfo is the assembled `bleat where` result: the store directory, its
 // prefix and the issue count. Render it with WhereJSON.
 type WhereInfo struct {

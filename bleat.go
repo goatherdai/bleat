@@ -18,8 +18,10 @@
 // Verb-level composition that once lived only in internal/cli now lives
 // here too: Create/Update (the CLI's defaults and validation policy),
 // AddDep/RemoveDep achieved-semantics, filter defaults, the ready/search
-// default-limit policy and Where assembly. The MCP server (internal/mcp)
-// consumes exactly this composed surface; the facade stays stdlib-only.
+// default-limit policy, Where assembly, the shared --deps parse step
+// (DepSpec/ParseDepSpec) and the close/reopen gather (StateChangeIssues).
+// The MCP server (internal/mcp) consumes exactly this composed surface;
+// the facade stays stdlib-only. docs/DESIGN.md carries the full inventory.
 package bleat
 
 import "github.com/goatherdai/bleat/internal/store"
