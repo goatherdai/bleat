@@ -1,0 +1,11 @@
+{
+  "id": "bleat-cqnb",
+  "title": "M4 polish: non-blocking review-panel findings on github push",
+  "description": "Panel PASS round raised warns worth fixing before heavy live use: (1) isAlreadySubIssue treats ANY 422 as dedup-success — swallow genuine link failures silently (x3 passes); narrow to the already-linked message, warn otherwise. (2) buildGithubPlan does per-matched-issue comment-marker GETs inline; one transient fetch error aborts the whole push (x4) — hoist to snapshot, fetch only when local comments exist, downgrade per-issue failure to force-update. (3) human render reportedly writes results to Stderr vs repo Stdout convention (x1, unverified) — check and fix. (4) resolveGitHubRepo store-root/cwd precedence untested (x3) — temp-git-repo test + document exit-1 no-remote case. Infos: assignee-422 retry can clear valid remote assignee; GitHubAPIBase mutable global test seam; API.md envelope literals omit repo_source/comments keys; SetSync discards pre-existing metadata.sync (namespace it); validRepo accepts owner/name.git; errors.As in gh helpers; would_comment parity pin + would_link gap.",
+  "status": "open",
+  "priority": 2,
+  "issue_type": "task",
+  "created_at": "2026-12-06T11:22:13.638305727Z",
+  "created_by": "greg",
+  "updated_at": "2026-12-06T11:22:13.638305727Z"
+}

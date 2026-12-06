@@ -143,6 +143,7 @@ var commands = map[string]command{
 	"forget":   {func(e *Env, f *flags, ops []string) int { return e.cmdForget(f, ops) }, true},
 	"prime":    {func(e *Env, _ *flags, _ []string) int { return e.cmdPrime() }, true},
 	"doctor":   {func(e *Env, f *flags, _ []string) int { return e.cmdDoctor(f) }, true},
+	"github":   {func(e *Env, f *flags, ops []string) int { return e.cmdGithub(f, ops) }, true},
 }
 
 func (e *Env) usage() {
@@ -161,6 +162,7 @@ func (e *Env) usage() {
 	fmt.Fprintln(e.Stderr, "  recall|forget <key>                  read or delete a memory")
 	fmt.Fprintln(e.Stderr, "  memories [keyword]                   list memories")
 	fmt.Fprintln(e.Stderr, "  prime | doctor | stats | where | version")
+	fmt.Fprintln(e.Stderr, "  github push [--dry-run] [--repo=o/n]  mirror issues to GitHub")
 	fmt.Fprintln(e.Stderr, "  import <file.jsonl> | export [file]  JSONL interchange")
 }
 

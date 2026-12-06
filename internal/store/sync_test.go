@@ -1,0 +1,58 @@
+package store_test
+
+import (
+	"bytes"
+	"testing"
+	"time"
+
+	"github.com/goatherdai/bleat/internal/store"
+)
+
+// TestSyncStateRoundTripStable pins that the metadata.sync bookmark survives a
+// StoredBytes -> Load -> StoredBytes round trip byte-identically, and that
+// GetSync reads back exactly what SetSync wrote (number included, with its
+// json.Number-on-load representation normalized).
+func TestSyncStateRoundTripStable(t *testing.T) {
+	s := newStore(t)
+	now := time.Date(2026, 12, 6, 8, 0, 0, 0, time.UTC)
+	i := baseIssue("sync-a", now)
+	i.SetSync(store.SyncState{
+		Hash:     "sha256:deadbeef",
+		PushedAt: "2026-12-06T10:00:00Z",
+		Number:   42,
+	})
+	first := store.StoredBytes(i)
+	if err := s.Save(i); err != nil {
+		t.Fatalf("save: %v", err)
+	}
+
+	loaded, err := s.Load("sync-a")
+	if err != nil {
+		t.Fatalf("load: %v", err)
+	}
+	second := store.StoredBytes(loaded)
+	if !bytes.Equal(first, second) {
+		t.Fatalf("sync block not byte-stable:\n--- first ---\n%s\n--- second ---\n%s", first, second)
+	}
+	st, ok := loaded.GetSync()
+	if !ok {
+		t.Fatalf("GetSync found nothing")
+	}
+	if st.Hash != "sha256:deadbeef" || st.Number != 42 || st.PushedAt != "2026-12-06T10:00:00Z" {
+		t.Fatalf("GetSync = %+v", st)
+	}
+	// Re-setting the identical bookmark must not drift the bytes.
+	reloaded := store.StoredBytes(loaded)
+	loaded.SetSync(st)
+	if again := store.StoredBytes(loaded); !bytes.Equal(reloaded, again) {
+		t.Fatalf("SetSync(GetSync()) drifted the stored bytes")
+	}
+}
+
+// TestGetSyncAbsent: an issue with no metadata.sync reports ok=false.
+func TestGetSyncAbsent(t *testing.T) {
+	i := &store.Issue{ID: "x"}
+	if st, ok := i.GetSync(); ok {
+		t.Fatalf("expected absent, got %+v", st)
+	}
+}

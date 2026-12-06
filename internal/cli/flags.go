@@ -31,7 +31,7 @@ var valueFlags = map[string]bool{
 	"type": true, "status": true, "title": true, "notes": true, "reason": true,
 	"limit": true, "sort": true, "parent": true, "actor": true, "label-any": true,
 	"output": true, "prefix": true, "file": true, "owner": true, "key": true,
-	"dir": true, "estimate": true,
+	"dir": true, "estimate": true, "repo": true,
 }
 
 // knownFlags is every flag name bleat accepts (canonical). Anything else exits 2.
@@ -45,6 +45,7 @@ var knownFlags = map[string]bool{
 	"limit": true, "sort": true, "parent": true,
 	"notes": true, "claim": true, "reason": true,
 	"key": true, "output": true, "file": true, "dry-run": true, "dry_run": true,
+	"repo": true,
 }
 
 func canonicalName(name string) string {

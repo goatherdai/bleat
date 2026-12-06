@@ -85,7 +85,8 @@ list-shaped verbs omit the `comments` array. Global flags: `--json`, `--actor`,
 error, 3 not initialized (`Error: no bleat store found` + hint). Verbs: `init`, `create`,
 `show`, `list`, `ready`, `blocked`, `update` (incl. `--claim`), `close`, `reopen`,
 `dep add|remove|list`, `comment`, `comments`, `note`, `stats`, `search`, `remember`,
-`recall`, `memories`, `forget`, `prime`, `doctor`, `where`, `import`, `export`, `version`.
+`recall`, `memories`, `forget`, `prime`, `doctor`, `where`, `import`, `export`,
+`github push`, `version`.
 `prime` emits the git-native workflow block. No interactive `edit` verb.
 
 bleat's own query defaults (not bd mirroring): `ready` defaults to **100** rows with a

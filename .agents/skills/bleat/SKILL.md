@@ -30,6 +30,7 @@ bleat dep add <id> <target> --type blocks --json   # action reports achieved: ad
 bleat search "query" --json # title+id substring, all statuses, default 50 silent
 bleat stats --json
 bleat doctor --json         # store integrity; exit 1 only on fail
+bleat github push --dry-run --repo o/n --json   # preview GitHub mirror (same plan apply runs)
 bleat prime                 # workflow context block
 ```
 

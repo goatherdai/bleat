@@ -75,6 +75,7 @@ func primeText(prefix string, issueCount int, mems []*store.Memory) string {
 	b.WriteString("  bleat comment <id> <text>        append prose\n")
 	b.WriteString("  bleat stats                      summary counts\n")
 	b.WriteString("  bleat doctor                     integrity checks\n")
+	b.WriteString("  bleat github push [--dry-run]    mirror issues to GitHub (push is one-way)\n")
 	return b.String()
 }
 
