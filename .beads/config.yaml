@@ -11,7 +11,6 @@
 # Use no-db mode: JSONL-only, no Dolt database
 # When true, .beads/issues.jsonl is the only local store
 no-db: true
-
 # Enable JSON output by default
 # json: false
 
@@ -70,6 +69,8 @@ no-db: true
 # Secret keys (stored in this file but prefer env vars to avoid git exposure):
 # - linear.api_key  → use LINEAR_API_KEY env var instead
 # - github.token    → use GITHUB_TOKEN env var instead
-
 sync:
     remote: "git+https://github.com/goatherdai/billy.git"
+export:
+    auto: true
+    git-add: true
