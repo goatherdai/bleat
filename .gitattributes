@@ -1,0 +1,4 @@
+# Line endings: LF everywhere, on every platform. Windows checkout with
+# autocrlf otherwise converts Go sources to CRLF (gofmt -l fails CI) and
+# would break install.sh's #!/bin/sh line. Binaries are auto-detected.
+* text=auto eol=lf
