@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.0](https://github.com/goatherdai/bleat/compare/v1.0.0...v1.1.0) (2026-12-06)
+
+
+### Features
+
+* public facade + native MCP server (bleat mcp, SDK v1.3.0) ([#13](https://github.com/goatherdai/bleat/issues/13)) ([91f7eb8](https://github.com/goatherdai/bleat/commit/91f7eb81e13f16f8c457457693b0faa725083753))
+
 ## [1.0.0](https://github.com/goatherdai/bleat/compare/v0.1.0...v1.0.0) (2026-12-06)
 
 
