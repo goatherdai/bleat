@@ -44,7 +44,7 @@ var knownFlags = map[string]bool{
 	"status": true, "label-any": true, "unassigned": true, "no-assignee": true,
 	"limit": true, "sort": true, "parent": true,
 	"notes": true, "claim": true, "reason": true,
-	"key": true, "output": true, "file": true,
+	"key": true, "output": true, "file": true, "dry-run": true, "dry_run": true,
 }
 
 func canonicalName(name string) string {

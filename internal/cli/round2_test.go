@@ -23,14 +23,14 @@ func assertNoDupKeys(t *testing.T, raw string) {
 	}
 }
 
-// stripVolatile drops the two members that are omitted when empty regardless
-// of verb (comments is view-gated for list-shaped verbs; notes is an ordinary
-// stored field omitted when empty), so issues carrying different prose still
-// compare on identical schema.
-func stripVolatile(keys []string) []string {
+// removeKey drops exactly one member (used ONLY for the view-rule difference:
+// show includes comments, every other issue-returning verb omits the array).
+// notes is an ordinary stored field and is NEVER stripped — a verb that drops
+// a non-empty notes must fail the exact comparisons below.
+func removeKey(keys []string, drop string) []string {
 	out := []string{}
 	for _, k := range keys {
-		if k != "comments" && k != "notes" {
+		if k != drop {
 			out = append(out, k)
 		}
 	}
@@ -306,39 +306,47 @@ func TestSearchSilentLimit(t *testing.T) {
 func TestOneSchemaParity(t *testing.T) {
 	h := newHarness(t)
 	h.initStore(t)
-	id := createIssue(t, h, "parity")["id"].(string)
-	h.mustRun(t, "comment", id, "c", "--json")
-	objBase := stripVolatile(firstKeys(t, h.mustRun(t, "create", "another", "--json")))
+	// Two issues with IDENTICAL field presence (both carry notes AND comments)
+	// so array first-element keys compare across verbs with NOTHING stripped
+	// except the single view-rule member (comments).
+	a := createIssue(t, h, "parity-a")["id"].(string)
+	b := createIssue(t, h, "parity-b")["id"].(string)
+	for _, id := range []string{a, b} {
+		h.mustRun(t, "note", id, "n", "--json")
+		h.mustRun(t, "comment", id, "c", "--json")
+	}
+	// Object verbs on the SAME issue: exact key parity, nothing stripped —
+	// object verbs AND show all include comments; only list-shaped verbs omit.
+	objBase := firstKeys(t, h.mustRun(t, "update", a, "--priority", "1", "--json"))
 	for _, raw := range []string{
-		h.mustRun(t, "show", id, "--json"),
-		h.mustRun(t, "update", id, "--priority", "1", "--json"),
-		h.mustRun(t, "note", id, "n", "--json"),
+		h.mustRun(t, "note", a, "n2", "--json"),
+		h.mustRun(t, "show", a, "--json"),
 	} {
-		if k := stripVolatile(firstKeys(t, raw)); strings.Join(k, ",") != strings.Join(objBase, ",") {
+		if k := firstKeys(t, raw); strings.Join(k, ",") != strings.Join(objBase, ",") {
 			t.Fatalf("object schema drift: %v vs %v", k, objBase)
 		}
 	}
-	listBase := stripVolatile(firstKeys(t, h.mustRun(t, "list", "--json")))
+	// List-shaped verbs: exactly the object schema MINUS comments — the sole
+	// view-rule difference. notes present on every issue in the store.
+	listBase := firstKeys(t, h.mustRun(t, "list", "--json"))
+	if want := removeKey(objBase, "comments"); strings.Join(listBase, ",") != strings.Join(want, ",") {
+		t.Fatalf("list %v != object-minus-comments %v", listBase, want)
+	}
 	for _, raw := range []string{
 		h.mustRun(t, "ready", "--json"),
 		h.mustRun(t, "search", "parity", "--json"),
 	} {
-		if k := stripVolatile(firstKeys(t, raw)); strings.Join(k, ",") != strings.Join(listBase, ",") {
+		if k := firstKeys(t, raw); strings.Join(k, ",") != strings.Join(listBase, ",") {
 			t.Fatalf("list schema drift: %v vs %v", k, listBase)
 		}
 	}
-	if strings.Join(listBase, ",") != strings.Join(objBase, ",") {
-		t.Fatalf("list %v != object-minus-volatile %v", listBase, objBase)
-	}
-	// State-change verbs render the SAME schema for the same state; a closed
-	// issue legitimately carries closed_at/close_reason, an open one does not.
-	// So compare close/reopen to a show of that issue at the same moment.
+	// State-change verbs render the SAME schema for the same state; compare
+	// close/reopen to a same-moment show, removing only comments.
 	for _, verb := range []string{"close", "reopen"} {
-		h.mustRun(t, verb, id, "--json")
-		chg := stripVolatile(firstKeys(t, h.out.String()))
-		// re-fetch the show output (mustRun reset h.out, so capture explicitly)
-		h.run("show", id, "--json")
-		shw := stripVolatile(firstKeys(t, h.out.String()))
+		h.mustRun(t, verb, a, "--json")
+		chg := firstKeys(t, h.out.String())
+		h.run("show", a, "--json")
+		shw := firstKeys(t, h.out.String())
 		if strings.Join(chg, ",") != strings.Join(shw, ",") {
 			t.Fatalf("%s vs show schema drift: %v vs %v", verb, chg, shw)
 		}

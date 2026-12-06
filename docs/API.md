@@ -46,8 +46,9 @@ parent-child→parent, blocked-by/depends-on→blocks). Only `blocks` edges gate
 readiness. No nested/enriched dep objects, no raw-vs-enriched split.
 
 View rule (the ONLY permitted omission): list-shaped verbs (`list`, `ready`,
-`blocked`, `search`) omit the `comments` array (counts still present);
-`show` includes it. Documented here, pinned by tests.
+`blocked`, `search`) omit the `comments` array (counts still present); `show`
+and the object verbs (`create`, `update`, `note`, `close`, `reopen`) include
+it. Documented here, pinned by tests.
 
 ## Verbs and output shapes
 
@@ -84,7 +85,7 @@ none. NO bd no-op globals.
 | `prime` | text: git-native workflow block (billy wording only) |
 | `doctor` | `{"healthy":bool,"checks":[{"name","status":"ok"\|"warn"\|"fail","details"}]}`; exit 1 only on fail |
 | `where` | `{"path","prefix","issue_count"}` |
-| `import <file.jsonl>` | `{"imported":N,"skipped":N}` — path REQUIRED (no silent stdin); accepts bd export (migration) and billy export |
+| `import <file.jsonl> [--dry-run]` | `{"imported":N,"skipped":N}` — path REQUIRED (no silent stdin); accepts bd export (migration) and billy export. `--dry-run` parses/validates/normalizes in memory and writes NOTHING, returning `{"dry_run":true,"existing_ids":N,"normalization":{"blocked_by":N,"parent_child":N,"relates_to":N},"skipped":N,"unknown_fields":{"<key>":count},"would_import":N}` (alphabetical). `existing_ids` = input ids already present; those issues are OVERWRITTEN by a real import (same id = replace, no merge). `unknown_fields` counts preserved-Extra key occurrences across input issues. Works on an initialized store; uninitialized tree exits 3 |
 | `export [file]` | billy JSONL to the positional path (or `--output`, else stdout): stored fields + preserved unknowns only, no derived |
 | `version` | text: `billy version 0.1.0` |
 

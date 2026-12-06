@@ -3,6 +3,7 @@ package cli
 import (
 	"fmt"
 	"os"
+	"sort"
 	"strings"
 	"time"
 
@@ -160,6 +161,8 @@ func (e *Env) cmdReopen(f *flags, operands []string) int {
 }
 
 // renderStateChange emits the array of issue objects a close/reopen returns.
+// Object verbs include comments (the view rule omits them only on list-shaped
+// verbs), so this uses the show presenter, not the list one.
 func (e *Env) renderStateChange(ids []string) int {
 	ix, ok := e.index()
 	if !ok {
@@ -172,7 +175,7 @@ func (e *Env) renderStateChange(ids []string) int {
 		}
 	}
 	if e.json {
-		e.printJSON(store.IssuesJSON(out, ix))
+		e.printJSON(store.ShowJSON(out, ix))
 		return 0
 	}
 	for _, i := range out {
@@ -371,6 +374,31 @@ func (e *Env) cmdImport(f *flags, operands []string) int {
 	}
 	if path == "" {
 		return e.usagef("import needs a file path")
+	}
+	if f.truthy("dry-run") {
+		plan, err := e.Store.PlanFile(path, os.Stdin)
+		if err != nil {
+			return e.fail(err)
+		}
+		if e.json {
+			e.printJSON(store.ImportDryRunJSON(plan))
+			return 0
+		}
+		e.printf("dry run: would import %d issue(s), skip %d, %d already exist\n",
+			plan.WouldImport, plan.Skipped, plan.ExistingIDs)
+		e.printf("normalization: blocked_by %d, parent_child %d, relates_to %d\n",
+			plan.Normalization.BlockedBy, plan.Normalization.ParentChild, plan.Normalization.RelatesTo)
+		if len(plan.UnknownFields) > 0 {
+			keys := make([]string, 0, len(plan.UnknownFields))
+			for k := range plan.UnknownFields {
+				keys = append(keys, k)
+			}
+			sort.Strings(keys)
+			for _, k := range keys {
+				e.printf("unknown field %s: %d\n", k, plan.UnknownFields[k])
+			}
+		}
+		return 0
 	}
 	res, err := e.Store.ImportFile(path, os.Stdin)
 	if err != nil {
