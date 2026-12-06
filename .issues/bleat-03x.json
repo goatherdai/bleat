@@ -12,5 +12,7 @@
   "updated_at": "2026-12-06T10:19:38.000000000Z",
   "started_at": "2026-12-06T10:15:44.000000000Z",
   "closed_at": "2026-12-06T10:19:38.000000000Z",
-  "close_reason": "Parity test tightened: same-issue comparisons, exact key parity, only comments removed for list-shaped verbs — and it immediately caught real close/reopen comments drift (fixed renderStateChange → ShowJSON; API.md view rule explicit). yaah PLAN.md re-framed with a pivot notice (uncommitted in yaah repo, reported to owner). Bleat agent skill written at .agents/skills/bleat/SKILL.md."
+  "close_reason": "Parity test tightened: same-issue comparisons, exact key parity, only comments removed for list-shaped verbs — and it immediately caught real close/reopen comments drift (fixed renderStateChange → ShowJSON; API.md view rule explicit). yaah PLAN.md re-framed with a pivot notice (uncommitted in yaah repo, reported to owner). Bleat agent skill written at .agents/skills/bleat/SKILL.md.",
+  "external_ref": "https://github.com/goatherdai/bleat/issues/1",
+  "metadata": {"sync":{"hash":"sha256:172e72a103bec4535dcd379e55f088ba4f4c596393283aea5a2deb8be0da1acd","number":1,"pushed_at":"2026-12-06T11:23:28Z"}}
 }

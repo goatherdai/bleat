@@ -14,6 +14,7 @@
   "started_at": "2026-12-06T09:35:12.000000000Z",
   "closed_at": "2026-12-06T09:50:45.000000000Z",
   "close_reason": "All spike follow-ups dispositioned in M1 waves A/B + fix round: lossless import via Issue.Extra (due_at/defer_until/spec_id/pinned/gates + big metadata ints round-trip byte-for-byte); update field clearing via flag-presence tracking; external_ref position live-verified; reopen no-counts verified; list no-default-cap (bd help dead knob) documented; where shape matched; metadata no-HTML-escape; textArg fidelity; reviewer LOWs fixed (dead code, registry dedup, prime polish, forget asymmetry, MemoriesIgnored broadening, slug-collision documented); test gaps filled.",
+  "external_ref": "https://github.com/goatherdai/bleat/issues/2",
   "dependencies": [
     {
       "created_at": "2026-12-06T09:23:24.000000000Z",
@@ -21,5 +22,6 @@
       "depends_on_id": "bleat-e73",
       "type": "parent"
     }
-  ]
+  ],
+  "metadata": {"sync":{"hash":"sha256:b48535edad6e9308475fec095d5dab3a9d3277d19b1e6ed9142c9d64c6b38826","number":2,"pushed_at":"2026-12-06T11:23:30Z"}}
 }

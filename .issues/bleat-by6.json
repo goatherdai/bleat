@@ -14,6 +14,7 @@
   "started_at": "2026-12-06T08:55:50.000000000Z",
   "closed_at": "2026-12-06T09:23:26.000000000Z",
   "close_reason": "Spike complete: file-per-issue store proven fast enough without cache (20-30ms at 669 issues), bd JSON/CLI compat verified set-identical against live bd (ready 353/353, blocked 13/13, stats exact), git concurrency demonstrated. 14 reviewer defects fixed with regression tests. Findings in docs/SPIKE.md; follow-ups bleat-1gk.",
+  "external_ref": "https://github.com/goatherdai/bleat/issues/6",
   "dependencies": [
     {
       "created_at": "2026-12-06T08:55:50.000000000Z",
@@ -41,5 +42,6 @@
       "text": "SPIKE COMPLETE — all three bets proven after fix round (proposal:...:6, 14 fixes S1-S5/C1-C9, each with regression tests). FINAL HOST VERIFICATION on fresh 669-issue yaah export: bleat stats == bd stats EXACTLY on every field (total 669, closed 296, open 366, in_progress 7, blocked 13, ready 353); READY set identical (353=353, zero symmetric difference); BLOCKED set identical (13=13, zero diff). Latency at real scale: list 30ms, ready --limit 0 20-30ms cold full scan → SQLite cache DROPPED from M1 (FTS remains a feature decision, not a cache). ready default-limit-100 stderr hint matches bd verbatim. Concurrency: cross-issue worktree merge clean, same-issue genuine 3-way conflict in one file. Build/vet/test/gofmt clean on host. Acceptance met: module builds, golden-compat tests pass (key ORDER + TS_NANO/TS_SEC precision pinned), latency measured, concurrency demonstrated, findings in docs/SPIKE.md. Deferred items filed as bleat-1gk; M1 verb-completion bead filed. Tree is landed-but-UNCOMMITTED pending owner commit authorization. Harness defects filed: yaah-w4vy, yaah-vei6.",
       "created_at": "2026-12-06T09:23:23.000000000Z"
     }
-  ]
+  ],
+  "metadata": {"sync":{"hash":"sha256:d475ed4080e3cbe83c0759f46b2bc727cb1f7b06420a999b31a224cf4e5e21e2","number":6,"pushed_at":"2026-12-06T11:23:47Z"}}
 }

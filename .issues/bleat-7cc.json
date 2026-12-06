@@ -14,6 +14,7 @@
   "started_at": "2026-12-06T09:35:11.000000000Z",
   "closed_at": "2026-12-06T09:50:44.000000000Z",
   "close_reason": "M1 verb surface complete: search/remember/recall/memories/forget/prime/doctor implemented with live-verified envelopes and golden tests; memories decision finalized (gitignored by default, opt-in config); DESIGN.md cache section amended per spike evidence; two-reviewer pass (2H+5M+9L) all fixed with regression tests and host-verified; real-data parity with live bd preserved (ready set diff 0).",
+  "external_ref": "https://github.com/goatherdai/bleat/issues/4",
   "dependencies": [
     {
       "created_at": "2026-12-06T09:23:32.000000000Z",
@@ -41,5 +42,6 @@
       "text": "M1 COMPLETE. Fix round (proposal:...:12, F1-F12) landed via path-disjoint apply; host verification: build/vet/test/gofmt clean; F3 recall traversal → found:false (no read); F1 reserved key schema_version rejected; F4 plain re-init preserves track_memories:true+prefix; F2 doctor tracked+ignored → honest WARN, warn-only exit 0; F6 --limit=-1 errors; F10 dangling --assignee errors; F7 forget bad key errors. Real-data parity preserved: 669 total / 13 blocked / 353 ready / 296 closed, ready set symmetric diff vs live bd = 0. v1 verb surface now: init create show list ready blocked update(--claim) close reopen dep(add|remove|list) comment comments note stats search remember recall memories forget prime doctor export import where version. Memories gitignored by default (.issues/.gitignore, track_memories opt-in, init idempotent). DESIGN.md amended (cache dropped, memories finalized, exit-1 correction, verified caps). Remaining milestone work: M2 beads-mcp end-to-end gate, M3 migration dry-run, M4 github push, M5 cutover. Tree landed-but-uncommitted pending owner authorization.",
       "created_at": "2026-12-06T09:50:46.000000000Z"
     }
-  ]
+  ],
+  "metadata": {"sync":{"hash":"sha256:5b612fce8a921446a2c57d12329b2b4812c6a196e48656d17a3b725a2d866b90","number":4,"pushed_at":"2026-12-06T11:23:38Z"}}
 }

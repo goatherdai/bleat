@@ -14,6 +14,7 @@
   "started_at": "2026-12-06T09:55:57.000000000Z",
   "closed_at": "2026-12-06T10:10:11.000000000Z",
   "close_reason": "bd-shaped surface removed entirely; bleat-native API (docs/API.md) implemented with one issue schema everywhere, real types, own exit codes/wording, table-driven contract tests covering every verb row; two-reviewer fix round (P1-P13) host-verified; real-data import lossless with zero Extra envelope leak; derived-state semantics preserved (ready-set diff 0 vs oracle); docs re-framed as distinct product with no-interop non-goal.",
+  "external_ref": "https://github.com/goatherdai/bleat/issues/5",
   "dependencies": [
     {
       "created_at": "2026-12-06T09:55:56.000000000Z",
@@ -41,5 +42,6 @@
       "text": "PIVOT COMPLETE. Fix round (proposal:...:18, P1-P13) landed via apply; host verification all green: export positional/--output/stdout routes work; dep add/remove report ACHIEVED action (added/unchanged/removed/unchanged) + dangling target refused exit 1; --limit=-1/abc exit 2 on ready AND search; --dir rejected outside init; status/priority validated exit 2; help-with-positional exit 0; import-no-path exit 2; Extra leak = 0 across all 669 real issues (envelopes alphabetical, derived always present); stats clean keys; ready-set diff vs bd semantics oracle = 0. bd surface fully gone: no BEADS_DIR, no lease shims, no schema_version, no bd goldens, 'bleat version 0.1.0', 'no bleat store found' exit 3. Contract = docs/API.md; table-driven contract test covers every verb row. Minor follow-up filed: parity test strips notes along with comments (weakens the one-schema pin for non-empty notes). docs/DESIGN.md + README re-framed (distinct product, no-interop non-goal, one-time migration bridge). Tree landed-but-uncommitted pending owner authorization.",
       "created_at": "2026-12-06T10:10:10.000000000Z"
     }
-  ]
+  ],
+  "metadata": {"sync":{"hash":"sha256:2a4ec1f338f7eb04c74de1e23018f97fe83c81e77883e20cdca0f57c2c29bc57","number":5,"pushed_at":"2026-12-06T11:23:43Z"}}
 }

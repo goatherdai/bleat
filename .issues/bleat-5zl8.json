@@ -3,12 +3,15 @@
   "title": "M4: github push verb with --dry-run parity",
   "description": "Native bleat github push (own design, not bd's engine) plus --dry-run preview matching apply semantics. Last planned feature milestone.",
   "design": "Contract: docs/DESIGN.md §GitHub sync phase 1. Implementation: internal/cli/github.go — plan/apply split (one plan function, dry-run renders it, push executes it). REST via net/http stdlib, token GITHUB_TOKEN/GH_TOKEN. Remote index: fetch all issues once, match by <!-- bleat:<id> --> body marker; sync state = external_ref URL + metadata.sync content hash. Body = description+design+acceptance + 'Blocked by #N' lines; parent-child via sub-issues API best-effort; comments dedup by marker. Labels minus normalized state labels; closed→state=closed. Rate-limit: honor Retry-After bounded, per-issue sync save for resume. Tests: httptest, dry-run/apply parity pin, API.md row + contract test. No .issues/ or .beads/ edits.",
-  "status": "open",
+  "status": "closed",
   "priority": 2,
   "issue_type": "task",
   "created_at": "2026-12-06T10:27:11.127186982Z",
   "created_by": "greg",
-  "updated_at": "2026-12-06T11:22:13.632847078Z",
+  "updated_at": "2026-12-06T11:23:25.220906440Z",
+  "closed_at": "2026-12-06T11:23:25.220906440Z",
+  "close_reason": "M4 shipped in a01029c: github push + dry-run parity, panel PASS, host-verified incl live dry-run. Polish findings tracked as bleat-cqnb.",
+  "external_ref": "https://github.com/goatherdai/bleat/issues/3",
   "dependencies": [
     {
       "created_at": "2026-12-06T10:27:11.150216234Z",
@@ -30,5 +33,6 @@
       "text": "M4 implemented via panel loop: delegate → review_panel FAIL (2 blocking errors: comments excluded from sync predicate; bookmark advanced before sub-writes) → repair continue → review_panel PASS (0 errors, 5/5 passes verified fixes) → applied. Host verification: build/vet/full tests green (incl. TestNotInitializedExit3 — sandbox-only failure confirmed environmental), gofmt clean, binary reinstalled. LIVE dry-run vs goatherdai/bleat: dry_run=true, repo resolved from store-root git remote, would_create=10, would_comment=16, 0 warnings, exit 0, store untouched (parity holds live). Non-blocking panel warns filed as follow-up. Commit pending owner approval.",
       "created_at": "2026-12-06T11:22:13.632846898Z"
     }
-  ]
+  ],
+  "metadata": {"sync":{"hash":"sha256:92096057094ce63f5e3046c07b61d4b1833bc4be46e347bd0fd01dc6601c63f7","number":3,"pushed_at":"2026-12-06T11:23:33Z"}}
 }
