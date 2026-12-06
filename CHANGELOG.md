@@ -1,0 +1,25 @@
+# Changelog
+
+## [1.0.0](https://github.com/goatherdai/bleat/compare/v0.1.0...v1.0.0) (2026-12-06)
+
+
+### ⚠ BREAKING CHANGES
+
+* rename billy → bleat; bleat tracks itself (dogfood cutover)
+* billy-native API — remove bd-shaped surface (distinct product)
+
+### Features
+
+* billy spike — file-per-issue store, bd-compatible verbs, golden compat tests ([addb705](https://github.com/goatherdai/bleat/commit/addb7059dc9127b85b3dce43015505216e85640d))
+* billy-native API — remove bd-shaped surface (distinct product) ([1a17a37](https://github.com/goatherdai/bleat/commit/1a17a3789d255359d23880428464748e3509bcc2))
+* M1 verb surface — search/memories/prime/doctor, lossless import, reviewer fixes ([ff6d0a3](https://github.com/goatherdai/bleat/commit/ff6d0a3f7894869e1bfc8c861bdb6e423bd8a783))
+* M3 migration dry-run + lossless round-trip proof; tighten schema parity ([0fa32f2](https://github.com/goatherdai/bleat/commit/0fa32f25785a293224c94c95abb9f6f094ebe969))
+* M4 github push — one-way GitHub mirror with dry-run parity ([a01029c](https://github.com/goatherdai/bleat/commit/a01029cdb7d97bb5b0413bccbd86395d7f46c1ab))
+* rename billy → bleat; bleat tracks itself (dogfood cutover) ([0c2bb30](https://github.com/goatherdai/bleat/commit/0c2bb30cd54f52cabcdf1a38e9e85e2557ebb9a3))
+* usage docs, installers, release-please auto-tag, CI (bleat-v4ng) ([fbb680d](https://github.com/goatherdai/bleat/commit/fbb680daa3c4621a7b40c8a7cb50b31a8047daa1))
+
+
+### Bug Fixes
+
+* **ci:** force LF checkout so Windows gofmt passes ([d2219ee](https://github.com/goatherdai/bleat/commit/d2219ee0a2b0d5510b45946c40fdb328f2fad1b0))
+* github push polish — panel findings round (bleat-cqnb) ([7a09883](https://github.com/goatherdai/bleat/commit/7a098833306d93ff2b86a1bd4ea29e0a547ac0d0))
