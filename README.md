@@ -5,6 +5,12 @@ files under `.issues/` — one deterministic JSON file per issue, no server, no
 database. Every derived value (blocked, ready, counts, the reverse dependency
 index) is computed at read time.
 
+**Why:** issue tracking should be an AI-native experience, not another service
+to run. Issues are integral to the repository they refer to — they belong in
+its history, its diffs, and its clones — so there is no compelling reason to
+track them separately. bleat eliminates the additional tracking service
+entirely: no daemon, no database, no sync protocol beyond git itself.
+
 bleat has its own command surface and its own JSON contract — see
 [`docs/API.md`](docs/API.md). It is inspired by `bd` but is not a clone and does not aim for
 beads interoperability or parity: it can coexist with beads, and a one-time `bleat import`
@@ -73,10 +79,13 @@ database to corrupt.
 | `import <file.jsonl>` | one-time bd/bleat JSONL import |
 | `export [file]` | bleat JSONL to a file or stdout |
 | `github push [--dry-run] [--repo o/n]` | mirror issues to GitHub issues |
+| `mcp` | native MCP server over stdio (see [`docs/MCP.md`](docs/MCP.md)) |
 | `version` | print the version |
 
 Global flags: `--json`, `--actor=<name>`, `--limit`, `BLEAT_DIR` to point at a
-store. Full flag lists and every output shape live in
+store. Exception: `mcp` takes only `--actor` — every other verb flag
+(`--json`, `--limit`, …) is a usage error under `mcp` (`--help` still prints
+usage, as everywhere). Full flag lists and every output shape live in
 [`docs/API.md`](docs/API.md) — it is the authoritative contract.
 
 ## GitHub mirror (one-way push)
@@ -94,6 +103,26 @@ bleat github push --repo owner/name --dry-run        # preview the exact plan
 - **Auth** comes from `GITHUB_TOKEN` or `GH_TOKEN`.
 - **`--dry-run` previews the exact apply plan** (would create / update / skip /
   comment) and writes nothing — no GitHub writes, no local writes.
+
+## MCP server
+
+`bleat mcp` serves the tracker over stdio as a native MCP server — the same
+binary, no wrapper process. Every tool returns the exact JSON envelope the
+CLI prints. Point any MCP client at it:
+
+```yaml
+# example: yaah mcp_servers config
+mcp_servers:
+  bleat:
+    command: bleat
+    args: ["mcp"]
+    transport: stdio
+```
+
+21 tools cover the tracker surface (create/show/list/ready/blocked/update/
+claim/close/reopen/dep/comment/comments/note/stats/search/remember/recall/
+memories/forget/doctor/where). Tool reference, limits and the SDK pin live in
+[`docs/MCP.md`](docs/MCP.md).
 
 ## Migrating from bd
 

@@ -20,7 +20,8 @@ NON-GOALS. The bd JSONL format appears ONLY as one-time migration input
    facts, not optional decoration): `is_blocked`, `blocked_by`,
    `dependency_count`, `dependent_count`, `comment_count`, `revision`.
 6. Errors go to stderr as `Error: <message>`; exit codes: 0 success,
-   1 general error, 2 usage/flag error, 3 not initialized. `--json` affects
+   1 general error, 2 usage/flag error, 3 not initialized (`bleat mcp`
+   excepted — see below). `--json` affects
    success output only.
 
 ## Issue object
@@ -89,6 +90,7 @@ none. NO bd no-op globals.
 | `export [file]` | bleat JSONL to the positional path (or `--output`, else stdout): stored fields + preserved unknowns only, no derived |
 | `github push [--dry-run] [--repo owner/name]` | one-way mirror of every issue to GitHub. `--repo` overrides the default parsed from `git remote get-url origin`; auth is `GITHUB_TOKEN`/`GH_TOKEN` (absent → exit 1). `--dry-run` computes the SAME plan the push applies and writes NOTHING (no GitHub writes, no local store writes): `{"dry_run":true,"repo","repo_source","would_create","would_update","would_skip","would_comment","actions":[{"id","action":"create"\|"update"\|"skip","reason","remote_number"?,"remote_url"?,"comments"?}],"warnings":[]}` (alphabetical). Apply: `{"repo","repo_source","created","updated","skipped","comments_created","results":[{"id","action":"created"\|"updated"\|"skipped","remote_number"?,"remote_url"?,"comments_created"?}],"warnings":[]}` (alphabetical); per-issue `external_ref` + `metadata.sync` are saved as progress so an aborted push is resume-safe |
 | `version` | text: `bleat version <ver>[ (<commit> <date>)]`. The unstamped working-tree default is `bleat version 0.1.0`; released binaries stamp the v-less tag and append the commit/date, e.g. `bleat version 0.2.0 (abc1234 2026-01-02T03:04:05Z)` |
+| `mcp` | no envelope: runs the native MCP server over stdio (stdout is the protocol channel). Takes no flags beyond `--actor`; tools return the SAME envelopes as the `--json` verbs, with the same default limits (ready 100, search 50). See `docs/MCP.md` |
 
 `github push` details: `repo_source` names where the repository came from
 (`flag --repo`, or `git remote` from the store root / working dir); the default
@@ -110,7 +112,10 @@ and is never set in production. In human-readable mode the result summary line
 goes to **stdout** and warnings to **stderr**.
 
 Not initialized: exit 3, stderr `Error: no bleat store found` + hint
-(`bleat init`, `BLEAT_DIR`). Unknown verb/flags: exit 2.
+(`bleat init`, `BLEAT_DIR`). Unknown verb/flags: exit 2. Exception:
+`bleat mcp` serves WITHOUT a store (needsStore=false); not-initialized
+surfaces as a TOOL ERROR (isError) inside the protocol, never exit 3, and
+the verb exits 0 on clean stdin EOF.
 
 ## Storage (unchanged from DESIGN.md)
 

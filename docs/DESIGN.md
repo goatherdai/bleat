@@ -15,6 +15,11 @@ ongoing interchange format. **GitHub sync = one-way push first.** Working name `
 
 ## Motivation (evidence from the 2026-12-06 audit)
 
+- **Product rationale (owner, 2026-12-06):** make issue tracking an AI-native
+  experience and eliminate the need for an additional tracking service. Issues
+  are integral to the repo they refer to — there is no compelling reason to
+  track them separately. Everything below follows from that: git-tracked files,
+  read-time derivation, no server.
 - Dolt fragility is documented project pain: hang-diagnostic protocols, non-fast-forward
   `bd dolt push`, orphan test DBs, ~1s/write, and bead IDs purged from the DB leaving
   ghost references in epic descriptions.
@@ -82,17 +87,133 @@ schema emitted identically by every verb that returns issues (alphabetical keys,
 `dependencies` is ONE stored-edge form everywhere; the only view omission is that
 list-shaped verbs omit the `comments` array. Global flags: `--json`, `--actor`,
 `--dir` (init), `BLEAT_DIR` env. Exit codes: 0 success, 1 general error, 2 usage/flag
-error, 3 not initialized (`Error: no bleat store found` + hint). Verbs: `init`, `create`,
+error, 3 not initialized (`Error: no bleat store found` + hint). Exception:
+`bleat mcp` serves WITHOUT a store (needsStore=false); not-initialized
+surfaces as a TOOL ERROR (isError), never exit 3, and the verb exits 0 on
+clean stdin EOF. Verbs: `init`, `create`,
 `show`, `list`, `ready`, `blocked`, `update` (incl. `--claim`), `close`, `reopen`,
 `dep add|remove|list`, `comment`, `comments`, `note`, `stats`, `search`, `remember`,
 `recall`, `memories`, `forget`, `prime`, `doctor`, `where`, `import`, `export`,
-`github push`, `version`.
+`github push`, `version`, `mcp`.
 `prime` emits the git-native workflow block. No interactive `edit` verb.
 
 bleat's own query defaults (not bd mirroring): `ready` defaults to **100** rows with a
 stderr hint when truncated (`--limit 0` lifts it); `list` has **no** default cap;
 `search` defaults to **50** rows with silent truncation, matching TITLE and ID only and
 including closed issues.
+
+## Public facade and embedding architecture
+
+`internal/` is private by design; the module-root package `bleat`
+(`github.com/goatherdai/bleat`) is the ONE curated public facade, so external Go
+consumers can embed the core as a library. The layering, innermost first:
+
+```
+cmd/bleat ──▶ internal/cli ──▶ internal/store
+                 │   │             ▲
+                 │   └──────────▶ bleat (facade) ──▶ internal/store
+                 ▼                  ▲
+            internal/mcp ───────────┘
+                                    ▲
+                                    └── future external consumer (e.g. the yaah harness)
+```
+
+internal/cli imports internal/mcp (the `mcp` verb) AND the facade directly
+(cmdReady/cmdSearch share its limit policy); internal/mcp imports ONLY the
+facade in non-test code. The one back-edge — internal/mcp's TESTS importing
+internal/cli for the parity comparison — is test-only.
+
+- `internal/store` is the self-contained core: file-per-issue storage, derived
+  ready/blocked, memories, search, doctor, GitHub sync, and deterministic
+  envelope rendering. It imports NO other bleat package.
+- `internal/cli` is the presentation layer (verbs, flags, exit codes), built ON
+  the store.
+- The root `bleat` package is a **curated wrapper, not wholesale promotion**:
+  `type Store struct` holds a private `*store.Store`; constructors mirror the
+  store lifecycle (`Discover`, `Init`, `InitWith`, `DefaultDir`) and selected
+  operations are forwarded as methods.
+- Consumers depend on the facade only: an external program (yaah today) and
+  the `bleat mcp` server (`internal/mcp`) both import
+  `github.com/goatherdai/bleat`, never `internal/...`.
+
+Why a curated wrapper plus type **aliases** rather than copies:
+
+- One-schema contract: `type Issue = store.Issue`, and `Dependency`, `Comment`,
+  `Meta`, `T`, `Index`, `Filter`, `Stats`, `DoctorReport`, `Memory`, … are
+  ALIASES, so an `Issue` read through the facade is the exact type the CLI reads
+  and writes. There is one definition to keep honest and values pass freely
+  across the boundary.
+- Curated functions, promoted types: only hand-picked FUNCTIONS are
+  re-exported, so unforwarded internals can change freely. The type ALIASES
+  are a different promise: an alias promotes the aliased type's ENTIRE
+  exported field and method set, so from this commit that set is a permanent,
+  additive-only public contract. Reshaping an aliased type — removing or
+  retyping a field, changing a method signature — is a breaking change even
+  though the definition lives in `internal/`. Errors are the SAME values
+  (`bleat.ErrNotInitialized == store.ErrNotInitialized`), so `errors.Is` works
+  across the boundary.
+- The deterministic envelope emitters (`ShowJSON`, `IssuesJSON`, `IssueJSON`,
+  `StatsJSON`, …) are forwarded verbatim, so an embedding consumer emits the
+  EXACT bytes the CLI prints — the pinned JSON in `docs/API.md` cannot drift
+  between the CLI and a library caller.
+- **stdlib-only guarantee**: the facade's only non-stdlib import is
+  `internal/store`, so an embedding consumer inherits zero third-party
+  dependencies. The module's `go.mod` now carries the MCP SDK (owner-accepted
+  for M6), but it is confined to `internal/mcp`: no facade or store code
+  imports it, so the guarantee holds at the package level.
+
+Verb-level composition now lives in the facade (M6): `Create`/`Update`
+(the CLI's defaults, presence semantics and validation messages),
+`AddDep`/`RemoveDep` achieved-semantics, `DefaultListFilter`/
+`DefaultReadyFilter`, the ready/search default-limit policy
+(`ReadyDefaultLimit`/`SearchDefaultLimit`/`CapReady`/`ValidateLimit`) and
+`Where` assembly, alongside the earlier faithful conveniences (`AddComment`,
+`AddNote`, `Index`, `Ready`, `Blocked`, `List`, `Search`, `Stats`). The CLI
+keeps its own flag-shaped implementations; the facade copies the POLICY
+(CLI-adapted messages, defaults, achieved outcomes) and the parity tests in
+`internal/mcp` pin the two surfaces to the same envelope bytes. Version
+reporting stays in `internal/cli` (ldflags/build-info resolution); the CLI
+passes the effective version INTO the MCP server, which never imports cli
+(that would be a cycle).
+
+## Native MCP server (M6)
+
+`bleat mcp` serves the tracker over stdio from the SAME binary, replacing
+the retired beads-mcp path (Python FastMCP shelling out to `bd … --json`).
+Design decisions (owner-fixed):
+
+- **Official Go SDK, pinned v1.3.0**
+  (`github.com/modelcontextprotocol/go-sdk`). Its go 1.23 floor fits bleat's
+  go 1.24 directive; v1.4+ needs a newer Go. Upgrade path: raise the Go
+  directive, bump the pin, re-run the `internal/mcp` parity tests (they pin
+  envelope bytes, so SDK framing drift fails loudly). The SDK dependency is
+  accepted by the owner and confined to `internal/mcp`; the facade stays
+  stdlib-only.
+- **Single binary, in-process**: `internal/mcp` consumes ONLY the root
+  facade — no `internal/store` imports in non-test code, no `internal/cli`
+  import (cycle). The CLI wires the verb and passes `effectiveVersion()` in.
+- **Byte parity is the acceptance bar**: every tool returns the facade's
+  forwarded deterministic envelope — the exact bytes the CLI prints.
+  `internal/mcp`'s tests prove it over the SDK's in-memory transport pair:
+  read verbs byte-compared against the CLI on one shared store; close/reopen
+  against the CLI's show presenter over the post-state; timestamp-free
+  envelopes (dep action, memory verbs) by achieved-outcome replay; create/
+  update/note/comment on parallel fresh stores with only volatile fields
+  (timestamps, revision, comment UUIDs) masked, plus unmasked comparisons
+  against the facade renderer over the post-mutation state.
+- **Serialization**: one mutex around every tool call (file store,
+  read-modify-write safety). Store discovery is per call (`BLEAT_DIR`
+  honored), so the server starts without a store and tools report the
+  not-initialized error until one exists.
+- **Error mapping**: `ErrNotInitialized` → tool error with the init hint;
+  validation/not-found → tool error with the CLI-adapted message; a bad call never
+  crashes the session. `doctor` mirrors the CLI's exit 1 as `isError` while
+  still carrying the full envelope.
+- **Limits**: the CLI's default-limit policy applies unchanged (ready 100
+  with a stderr hint, search 50 silent, list uncapped; `limit: 0` lifts).
+  Stdout belongs to the protocol; diagnostics go to stderr.
+
+Tool reference and client configuration: `docs/MCP.md`.
 
 ## GitHub sync — phase 1 (one-way push)
 
@@ -139,6 +260,9 @@ including closed issues.
 - M4: `github push` + `--dry-run` parity.
 - M5: OPTIONAL coexistence — bleat ships alongside beads; adopting it is a per-repo
   choice, not a forced replacement (config/flip in a cutover PR only if a repo opts in).
+- M6: native MCP server — `bleat mcp` subcommand, official Go SDK pinned v1.3.0,
+  stdio, in-process via the facade; facade extended with the verb-level
+  composition (Create/Update/dep achieved-semantics/filter defaults/limits/Where).
 
 ## Risks
 

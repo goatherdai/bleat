@@ -1,0 +1,13 @@
+{
+  "id": "bleat-br1t",
+  "title": "Document product rationale: AI-native, repo-integral issue tracking — no separate service",
+  "description": "Owner framing (2026-12-06): the justification for bleat is to make issue tracking an AI-native experience and eliminate the need for an additional tracking service. Issues are integral to the repo they refer to — there is no compelling reason to track them separately. Add this rationale to the docs (README intro/why section + docs/DESIGN.md opening). Sequence AFTER the MCP milestone lands (both touch README/DESIGN.md — avoid apply conflicts).",
+  "status": "closed",
+  "priority": 2,
+  "issue_type": "task",
+  "created_at": "2026-12-06T20:41:57.766164407Z",
+  "created_by": "greg",
+  "updated_at": "2026-12-06T21:18:49.533939769Z",
+  "closed_at": "2026-12-06T21:18:49.533939769Z",
+  "close_reason": "Rationale added to README intro (Why paragraph) + DESIGN.md Motivation (owner framing verbatim in substance)"
+}
