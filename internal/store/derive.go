@@ -221,7 +221,8 @@ func (ix *Index) List(f Filter) []*Issue {
 }
 
 // ListReady applies the filter to the READY set only (open, unblocked), sorts
-// and truncates, so `ready` honours Filter.Limit and Filter.Sort like List.
+// and truncates, so a generic caller can honour Filter.Limit and Filter.Sort
+// like List.
 func (ix *Index) ListReady(f Filter) []*Issue {
 	ready := make(map[string]bool)
 	for _, i := range ix.Ready() {
@@ -234,6 +235,10 @@ func (ix *Index) ListReady(f Filter) []*Issue {
 		}
 	}
 	sortIssues(out, f.Sort)
+	// Ready callers pass an UNCAPPED filter and apply their cap above this
+	// layer (the ready-cap invariant is documented at that shared cap
+	// predicate); this truncation branch serves generic Filter.Limit
+	// callers only.
 	if f.Limit > 0 && len(out) > f.Limit {
 		out = out[:f.Limit]
 	}

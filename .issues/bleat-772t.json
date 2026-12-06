@@ -2,10 +2,22 @@
   "id": "bleat-772t",
   "title": "Dedup CLI↔facade verb policy: parseDepSpec, Update mirror, default-status sets, stateChangeJSON",
   "description": "Panel residuals (M6 r2, non-blocking warns): depSpec/parseDepSpec in create.go is a near-verbatim second copy of internal/cli/verbs.go:40/47 coupled only by prose; facade Update mirrors cmdUpdate message-for-message; default-status sets duplicated (cli filterFrom vs facade DefaultListFilter/DefaultReadyFilter); stateChangeJSON in tools_issue.go is a third spelling of renderStateChange. Only the ready cap + limit validation are genuinely shared so far. FIX SHAPE: hoist the dep-spec parser, validation wording, and post-mutation render into facade leaves and have cli delegate (cmdReady→CapReady is the proven pattern), or add cross-spelling drift tests. Also: Index.ListReady retains a live Filter.Limit truncation branch both surfaces bypass — document or remove the invariant hazard.",
-  "status": "open",
+  "status": "closed",
   "priority": 2,
   "issue_type": "task",
+  "assignee": "greg",
   "created_at": "2026-12-06T20:59:37.870581618Z",
   "created_by": "greg",
-  "updated_at": "2026-12-06T20:59:37.870581618Z"
+  "updated_at": "2026-12-06T22:00:10.266236820Z",
+  "started_at": "2026-12-06T21:41:29.493933228Z",
+  "closed_at": "2026-12-06T22:00:10.266236820Z",
+  "close_reason": "Dedup landed + host-verified green; 2 panel PASS rounds + hygiene polish; no contract change",
+  "comments": [
+    {
+      "id": "91e7cf4a-a423-4c02-a4e9-69ae9dd32c36",
+      "author": "greg",
+      "text": "Implemented + host-verified. Two review_panel rounds PASS (no blocking findings); a third polish round applied the panels' non-blocking hygiene. Landed: (1) exported bleat.DepSpec/ParseDepSpec — ONE dep-spec parse step shared by Create + cli cmdCreate (cli copy deleted); (2) cli filterFrom delegates empty-status default to bleat.DefaultReadyFilter/DefaultListFilter; (3) index-shaped bleat.StateChangeIssues(ix,ids) in query.go shared by cli renderStateChange (original e.index() path restored, no re-discovery) + MCP stateChangeJSON; (4) Update wording DELIBERATELY kept split (update.go/cmdUpdate byte-identical) guarded by falsification-verified internal/cli/update_drift_test.go (11 subtests incl claim-accept + notes-append); (5) ListReady bypass invariant documented layer-neutral + internal/store/listready_test.go pins Limit/Sort. Dead DepSpec.Explicit field withdrawn pre-release; DepSpec.Type naming; bleat.go + docs/DESIGN.md inventories synced; ready-cap invariant folded into constant-derived TestReadyCapParity. Host gate: go build ./... OK, go vet ./... clean, go test ./... -count=1 ALL ok (cli TestNotInitializedExit3 passes on host — sandbox failure was TMPDIR-inside-worktree env only), gofmt -l empty. Facade stdlib+internal/store only; go.mod/go floor untouched; no envelope/exit-code/wording change. Residual follow-up (out of scope): create's comma-split/partition/reverse-write deps policy still duplicated (parse step now shared). Landed uncommitted pending owner commit approval.",
+      "created_at": "2026-12-06T22:00:03.981028821Z"
+    }
+  ]
 }

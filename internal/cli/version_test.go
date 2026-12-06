@@ -71,10 +71,18 @@ func TestModuleVersionFrom(t *testing.T) {
 		"v0.3.1-0.20261206000000-abcdef123456":    "",
 		"v1.2.1-0.20261206000000-abcdef123456":    "",
 		"v1.2.0-rc.0.20261206000000-abcdef123456": "",
+		// +dirty build metadata must not hide the pseudo-version tail
+		// (bleat-9gcw): an unclean working-tree build still falls back.
+		"v0.0.0-20261206000000-abcdef123456+dirty":   "",
+		"v0.3.1-0.20261206000000-abcdef123456+dirty": "",
 		// real releases keep the v-less tag.
 		"v0.3.1":      "0.3.1",
 		"0.3.1":       "0.3.1",
 		"v1.2.0-rc.1": "1.2.0-rc.1",
+		// build metadata on a real tag is stripped, not treated as a
+		// pseudo-version: +incompatible (v2+ module) and a dirty release tree.
+		"v1.2.0+incompatible": "1.2.0",
+		"v0.3.1+dirty":        "0.3.1",
 	}
 	for in, want := range cases {
 		if got := moduleVersionFrom(in); got != want {

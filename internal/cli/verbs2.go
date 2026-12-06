@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/goatherdai/bleat"
 	"github.com/goatherdai/bleat/internal/store"
 )
 
@@ -35,12 +36,12 @@ func (e *Env) filterFrom(f *flags, openOnly bool) (store.Filter, error) {
 		return flt, err
 	}
 	flt.Priority = prio
-	if len(flt.Statuses) == 0 {
-		if openOnly {
-			flt.Statuses = []string{store.StatusOpen}
-		} else {
-			flt.Statuses = []string{store.StatusOpen, store.StatusInProgress}
-		}
+	// The empty-status default is the facade's ONE shared policy; a
+	// caller-supplied status set wins inside both helpers.
+	if openOnly {
+		flt = bleat.DefaultReadyFilter(flt)
+	} else {
+		flt = bleat.DefaultListFilter(flt)
 	}
 	return flt, nil
 }
@@ -168,12 +169,9 @@ func (e *Env) renderStateChange(ids []string) int {
 	if !ok {
 		return 1
 	}
-	out := make([]*store.Issue, 0, len(ids))
-	for _, id := range ids {
-		if i, found := ix.Get(id); found {
-			out = append(out, i)
-		}
-	}
+	// The gather is the facade's ONE shared predicate (also used by the
+	// MCP close/reopen tools), over the index this verb already loaded.
+	out := bleat.StateChangeIssues(ix, ids)
 	if e.json {
 		e.printJSON(store.ShowJSON(out, ix))
 		return 0

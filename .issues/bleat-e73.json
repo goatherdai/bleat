@@ -9,7 +9,7 @@
   "issue_type": "epic",
   "created_at": "2026-12-06T08:46:04.000000000Z",
   "created_by": "greg",
-  "updated_at": "2026-12-06T21:23:24.690039604Z",
+  "updated_at": "2026-12-06T21:27:59.648981183Z",
   "external_ref": "https://github.com/goatherdai/bleat/issues/8",
   "comments": [
     {
@@ -47,6 +47,12 @@
       "author": "greg",
       "text": "PR #13 CI GREEN 3/3 (ubuntu/macos/windows, go 1.24) on head 4e90fc6 — watch ci-bleat-13 fired. Merge-ready, held for owner's explicit merge go-ahead (no conditional pre-auth). Post-merge plan: sync main, rebuild installed CLI (clears +dirty version string), delete branch local+remote, expect release-please PR for 1.1.0.",
       "created_at": "2026-12-06T21:23:24.690039524Z"
+    },
+    {
+      "id": "751772d6-cc9c-4fb6-bc79-8d0eaa56ab92",
+      "author": "greg",
+      "text": "PR #13 MERGED as 91f7eb8 (squash, feat: title); tracker chore 1b77c44 on main; branch deleted local+remote. Installed ~/go/bin/bleat rebuilt from clean main (version 0.1.0, mcp smoke green). yaah config: bleat MCP stanza added (backup kept); session restart loads it. release-please PR #14 (release 1.1.0) open — owner's call.",
+      "created_at": "2026-12-06T21:27:59.648981083Z"
     }
   ],
   "metadata": {"sync":{"hash":"sha256:0c1e3eca8689862077045db35fe22b015371b3d05354f31e5608a0be1bf70e9d","number":8,"pushed_at":"2026-12-06T11:23:51Z"}}

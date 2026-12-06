@@ -261,17 +261,12 @@ func registerIssueTools(s *Server) {
 }
 
 // stateChangeJSON renders the close/reopen result exactly as the CLI's
-// renderStateChange: a fresh index, the found issues, the show presenter.
+// renderStateChange: a fresh index, the facade's shared StateChangeIssues
+// gather (found issues in ids order), then the show presenter.
 func stateChangeJSON(st *bleat.Store, ids []string) (string, error) {
 	ix, err := st.Index()
 	if err != nil {
 		return "", err
 	}
-	out := make([]*bleat.Issue, 0, len(ids))
-	for _, id := range ids {
-		if i, found := ix.Get(id); found {
-			out = append(out, i)
-		}
-	}
-	return bleat.ShowJSON(out, ix), nil
+	return bleat.ShowJSON(bleat.StateChangeIssues(ix, ids), ix), nil
 }

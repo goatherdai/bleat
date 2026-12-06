@@ -37,38 +37,6 @@ func (e *Env) cmdInit(f *flags, operands []string) int {
 	return 0
 }
 
-// depSpec is one parsed --deps entry.
-type depSpec struct {
-	id       string
-	typ      string
-	explicit bool
-	reverse  bool
-}
-
-func parseDepSpec(raw string) depSpec {
-	spec := depSpec{id: strings.TrimSpace(raw), typ: store.DepBlocks}
-	if spec.id == "" {
-		return spec
-	}
-	if k, v, ok := strings.Cut(spec.id, ":"); ok {
-		spec.explicit = true
-		spec.typ = strings.ToLower(strings.TrimSpace(k))
-		spec.id = strings.TrimSpace(v)
-	}
-	if !spec.explicit {
-		spec.typ = store.DepBlocks
-		return spec
-	}
-	switch spec.typ {
-	case "blocks":
-		spec.reverse = true
-	case "", "blocked-by", "blocked_by", "depends-on", "depends_on", "depends":
-		spec.typ = store.DepBlocks
-	}
-	spec.typ = store.NormalizeDepType(spec.typ)
-	return spec
-}
-
 func (e *Env) cmdCreate(f *flags, operands []string) int {
 	title := f.last("title")
 	if title == "" && len(operands) > 0 {
@@ -89,16 +57,16 @@ func (e *Env) cmdCreate(f *flags, operands []string) int {
 		return e.usagef("priority must be 0-4")
 	}
 	providedID := strings.TrimSpace(f.last("id"))
-	var forward, reverse []depSpec
+	var forward, reverse []bleat.DepSpec
 	for _, raw := range f.all("deps") {
-		spec := parseDepSpec(raw)
-		if spec.id == "" || spec.id == providedID {
+		spec := bleat.ParseDepSpec(raw)
+		if spec.ID == "" || spec.ID == providedID {
 			continue
 		}
-		if !e.Store.Exists(spec.id) {
-			return e.failf("unknown dependency target: %s", spec.id)
+		if !e.Store.Exists(spec.ID) {
+			return e.failf("unknown dependency target: %s", spec.ID)
 		}
-		if spec.reverse {
+		if spec.Reverse {
 			reverse = append(reverse, spec)
 		} else {
 			forward = append(forward, spec)
@@ -150,7 +118,7 @@ func (e *Env) cmdCreate(f *flags, operands []string) int {
 	}
 	for _, spec := range forward {
 		iss.AddDependency(store.Dependency{
-			DependsOnID: spec.id, Type: spec.typ,
+			DependsOnID: spec.ID, Type: spec.Type,
 			CreatedAt: store.NewT(now), CreatedBy: e.Actor,
 		})
 	}
@@ -164,7 +132,7 @@ func (e *Env) cmdCreate(f *flags, operands []string) int {
 		return e.fail(err)
 	}
 	for _, spec := range reverse {
-		other, ok := e.load(spec.id)
+		other, ok := e.load(spec.ID)
 		if !ok {
 			rollback()
 			return 1
