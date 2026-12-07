@@ -3,12 +3,14 @@
   "title": "Canonical-store wiring (bf4z) on the git seam",
   "description": "IMPLEMENT the canonical store per docs/DESIGN.md \"Canonical store\" section (decision record D1-D6 + D-read + D-write) and docs/CANONICAL-STORE.md. All design decisions are settled; do NOT reopen them. Phased, each with its own done-criteria and tests:\n\nP0 — identity plumbing: add repo_id (UUID) to Config + central registry type (~/.bleat/config.json: repo-id -> {path, remote}) read/write. Stores without repo_id keep current file-only behavior. Done: registry round-trip unit tests; doctor tolerates the new field; no envelope change.\n\nP1 — discovery redirect (facade-first): store.Discover/Resolve returns the canonical write path when canonical-managed; merged read (D-read) with provenance location:local|canonical|both + needs_sync, additive to list/show envelopes (pin in docs/API.md). Done: BLEAT_DIR still wins; unregistered repo-id falls back to local without error; CLI + MCP + facade share one resolution; envelope parity tests.\n\nP2 — canonical init: bleat init in a git repo generates repo_id, clones+registers canonical at ~/.bleat/stores/<repo-id>, commits+pushes config. Done: fresh repo -> canonical clone + registry entry; re-init idempotent; non-git dir stays file-only.\n\nP3 — write redirect + no-dirty tests: mutations target canonical and commit there (commit-on-write). Done: create from location B -> location A worktree `git status --porcelain` EMPTY; canonical clone has the issue + a commit; a second clone pull sees it byte-exact; multi-writer non-ff retry loses nothing.\n\nP4 — workflow guide + opt-in cutover: docs/CANONICAL-STORE.md final; decide per-repo opt-in (bleat dogfoods only after P0-P3 + owner sign-off, same M5 coexistence rule). Do NOT wire bleat repo itself until P0-P3 green + owner approves.\n\nSequencing: P0 -> P1 -> P2 -> P3 -> P4. Keep M7 GitHub sync (lo6d/zb8g) separate. Facade stdlib-only throughout (os/exec seam only).",
   "acceptance_criteria": "Documented + tested create-from-another-location flow: dev worktree `git status --porcelain` is empty after writes; canonical registry discovery works via repo-id; new clone/pull sees issues byte-exact; concurrent writers lose nothing; concurrency contract from cq5k implemented; no GitHub sync coupling.",
-  "status": "open",
+  "status": "closed",
   "priority": 2,
   "issue_type": "task",
   "created_at": "2026-12-07T00:26:02.927962164Z",
   "created_by": "greg",
-  "updated_at": "2026-12-07T02:03:25.995805514Z",
+  "updated_at": "2026-12-07T05:10:44.462700472Z",
+  "closed_at": "2026-12-07T05:10:44.462700472Z",
+  "close_reason": "Canonical-store wiring complete (P0-P4): repo_id + central registry (P0), discovery resolution + merged read with location/needs_sync provenance (P1), canonical init via InitCanonical (P2), write redirect with no-dirty guarantee (P3), opt-in bleat init --canonical cutover + workflow guide (P4). Full suite + vet + CI green. PR #23. Bleat dogfoods canonical mode only after owner sign-off.",
   "dependencies": [
     {
       "created_at": "2026-12-07T00:26:21.218755000Z",
