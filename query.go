@@ -84,11 +84,13 @@ type WhereInfo struct {
 // Where assembles the where result from Config and a full scan, the
 // composition `bleat where` performs.
 func (s *Store) Where() (WhereInfo, error) {
-	cfg, err := s.Config()
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	cfg, err := s.config()
 	if err != nil {
 		return WhereInfo{}, err
 	}
-	all, err := s.LoadAll()
+	all, err := s.loadAll()
 	if err != nil {
 		return WhereInfo{}, err
 	}

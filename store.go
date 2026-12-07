@@ -11,48 +11,94 @@ import (
 
 // Config reads .issues/config.json, defaulting the prefix when the file is
 // absent.
-func (s *Store) Config() (Config, error) { return s.s.Config() }
+func (s *Store) Config() (Config, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.config()
+}
 
-// Path is the file that holds id.
+// Path is the file that holds id. It is a pure path computation, not I/O.
 func (s *Store) Path(id string) string { return s.s.Path(id) }
 
 // Exists reports whether id already has a file.
-func (s *Store) Exists(id string) bool { return s.s.Exists(id) }
+func (s *Store) Exists(id string) bool {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.exists(id)
+}
 
 // Load reads one issue; a missing issue wraps ErrNotFound.
-func (s *Store) Load(id string) (*Issue, error) { return s.s.Load(id) }
+func (s *Store) Load(id string) (*Issue, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.load(id)
+}
 
 // Save writes one issue atomically (temp file + fsync + rename + dir fsync).
-func (s *Store) Save(i *Issue) error { return s.s.Save(i) }
+func (s *Store) Save(i *Issue) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := s.save(i); err != nil {
+		return err
+	}
+	return s.commitWrite("bleat: save " + i.ID)
+}
 
 // LoadAll reads every issue file, sorted by id.
-func (s *Store) LoadAll() ([]*Issue, error) { return s.s.LoadAll() }
+func (s *Store) LoadAll() ([]*Issue, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.loadAll()
+}
 
 // NewID allocates a fresh <prefix>-<suffix> id and reserves it on disk so two
 // concurrent creates cannot collide.
-func (s *Store) NewID(prefix string) (string, error) { return s.s.NewID(prefix) }
+func (s *Store) NewID(prefix string) (string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.newID(prefix)
+}
 
 // Claim marks the issue in_progress in one atomic write. The assignee is set
 // only when currently empty: claiming an already-assigned issue keeps the
 // prior assignee (started_at is refreshed either way).
 func (s *Store) Claim(i *Issue, actor string, now time.Time) error {
-	return s.s.Claim(i, actor, now)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := s.claim(i, actor, now); err != nil {
+		return err
+	}
+	return s.commitWrite("bleat: claim " + i.ID)
 }
 
 // CloseIssue closes the issue in one atomic write; an empty reason defaults to
 // "Closed".
 func (s *Store) CloseIssue(i *Issue, reason string, now time.Time) error {
-	return s.s.CloseIssue(i, reason, now)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := s.s.CloseIssue(i, reason, now); err != nil {
+		return err
+	}
+	return s.commitWrite("bleat: close " + i.ID)
 }
 
 // Reopen returns the issue to the open state in one atomic write.
-func (s *Store) Reopen(i *Issue, now time.Time) error { return s.s.Reopen(i, now) }
+func (s *Store) Reopen(i *Issue, now time.Time) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := s.s.Reopen(i, now); err != nil {
+		return err
+	}
+	return s.commitWrite("bleat: reopen " + i.ID)
+}
 
 // AddComment appends a comment to i and persists it, generating the id and
 // timestamp — the composition `bleat comment` performs, without importing the
 // CLI. Text is whitespace-trimmed and empty or whitespace-only text is
 // rejected before any write, mirroring the CLI's text policy.
 func (s *Store) AddComment(i *Issue, author, text string, now time.Time) (Comment, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	text = strings.TrimSpace(text)
 	if text == "" {
 		return Comment{}, errors.New("comment needs text")
@@ -65,6 +111,9 @@ func (s *Store) AddComment(i *Issue, author, text string, now time.Time) (Commen
 		return Comment{}, err
 	}
 	*i = cp
+	if err := s.commitWrite("bleat: comment " + i.ID); err != nil {
+		return Comment{}, err
+	}
 	return c, nil
 }
 
@@ -73,6 +122,8 @@ func (s *Store) AddComment(i *Issue, author, text string, now time.Time) (Commen
 // whitespace-only text is rejected before any write, mirroring the CLI's text
 // policy.
 func (s *Store) AddNote(i *Issue, text string, now time.Time) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	text = strings.TrimSpace(text)
 	if text == "" {
 		return errors.New("note needs text")
@@ -88,7 +139,7 @@ func (s *Store) AddNote(i *Issue, text string, now time.Time) error {
 		return err
 	}
 	*i = cp
-	return nil
+	return s.commitWrite("bleat: note " + i.ID)
 }
 
 // copyForAppend shallow-copies i for a compose-then-Save append, giving the
@@ -106,23 +157,51 @@ func copyForAppend(i *Issue) Issue {
 
 // ImportJSONL reads a bd JSONL export and writes one file per issue, keeping
 // ids verbatim.
-func (s *Store) ImportJSONL(r io.Reader) (ImportResult, error) { return s.s.ImportJSONL(r) }
+func (s *Store) ImportJSONL(r io.Reader) (ImportResult, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	res, err := s.s.ImportJSONL(r)
+	if err != nil {
+		return res, err
+	}
+	return res, s.commitWrite("bleat: import jsonl")
+}
 
 // PlanJSONL reports what an import would do, writing nothing.
-func (s *Store) PlanJSONL(r io.Reader) (ImportPlan, error) { return s.s.PlanJSONL(r) }
+func (s *Store) PlanJSONL(r io.Reader) (ImportPlan, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.s.PlanJSONL(r)
+}
 
 // ImportFile imports a JSONL file ("-" means stdin).
 func (s *Store) ImportFile(path string, stdin io.Reader) (ImportResult, error) {
-	return s.s.ImportFile(path, stdin)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	res, err := s.s.ImportFile(path, stdin)
+	if err != nil {
+		return res, err
+	}
+	return res, s.commitWrite("bleat: import file")
 }
 
 // PlanFile is the dry-run counterpart of ImportFile ("-" means stdin).
 func (s *Store) PlanFile(path string, stdin io.Reader) (ImportPlan, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
 	return s.s.PlanFile(path, stdin)
 }
 
 // ExportJSONL writes every issue as one JSON line, sorted by id.
-func (s *Store) ExportJSONL(w io.Writer) (int, error) { return s.s.ExportJSONL(w) }
+func (s *Store) ExportJSONL(w io.Writer) (int, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.s.ExportJSONL(w)
+}
 
 // Doctor validates the database and returns its integrity report.
-func (s *Store) Doctor() (*DoctorReport, error) { return s.s.Doctor() }
+func (s *Store) Doctor() (*DoctorReport, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.s.Doctor()
+}

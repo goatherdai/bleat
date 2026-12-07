@@ -24,13 +24,19 @@
 // the facade stays stdlib-only. docs/DESIGN.md carries the full inventory.
 package bleat
 
-import "github.com/goatherdai/bleat/internal/store"
+import (
+	"sync"
+
+	"github.com/goatherdai/bleat/internal/store"
+)
 
 // Store wraps the file-per-issue database. The field is unexported so callers
 // hold the facade, never the concrete store, keeping internal/ an
-// implementation detail.
+// implementation detail. It is SAFE FOR CONCURRENT USE: mu serializes whole
+// operations (see concurrency.go for the full contract).
 type Store struct {
-	s *store.Store
+	mu sync.RWMutex
+	s  *store.Store
 }
 
 // Discover locates an existing store by walking up from start; BLEAT_DIR names
@@ -77,18 +83,18 @@ func NewIndex(issues []*Issue) *Index { return store.NewIndex(issues) }
 // Index loads every issue and returns the read-time index used for ready,
 // blocked, list, search and stats derivation.
 func (s *Store) Index() (*Index, error) {
-	all, err := s.s.LoadAll()
-	if err != nil {
-		return nil, err
-	}
-	return NewIndex(all), nil
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.index()
 }
 
 // Ready returns open, unblocked issues in the default (priority, then age)
 // sort. It is UNCAPPED (the CLI's ready defaults to 100 rows; this does not).
 // Each call rescans the store via Index; reuse Index for repeated queries.
 func (s *Store) Ready() ([]*Issue, error) {
-	ix, err := s.Index()
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	ix, err := s.index()
 	if err != nil {
 		return nil, err
 	}
@@ -99,7 +105,9 @@ func (s *Store) Ready() ([]*Issue, error) {
 // It is UNCAPPED and rescans the store via Index on every call; reuse Index
 // for repeated queries.
 func (s *Store) Blocked() ([]*Issue, error) {
-	ix, err := s.Index()
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	ix, err := s.index()
 	if err != nil {
 		return nil, err
 	}
@@ -110,7 +118,9 @@ func (s *Store) Blocked() ([]*Issue, error) {
 // (f.Limit is the only cap; 0 means all). It rescans the store via Index on
 // every call; reuse Index for repeated queries.
 func (s *Store) List(f Filter) ([]*Issue, error) {
-	ix, err := s.Index()
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	ix, err := s.index()
 	if err != nil {
 		return nil, err
 	}
@@ -123,7 +133,9 @@ func (s *Store) List(f Filter) ([]*Issue, error) {
 // It rescans the store via Index on every call; reuse Index for repeated
 // queries.
 func (s *Store) Search(query string, f Filter, limit int) ([]*Issue, error) {
-	ix, err := s.Index()
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	ix, err := s.index()
 	if err != nil {
 		return nil, err
 	}
@@ -133,7 +145,9 @@ func (s *Store) Search(query string, f Filter, limit int) ([]*Issue, error) {
 // Stats derives the UNCAPPED summary counts for the whole store. It rescans
 // via Index on every call; reuse Index for repeated queries.
 func (s *Store) Stats() (Stats, error) {
-	ix, err := s.Index()
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	ix, err := s.index()
 	if err != nil {
 		return Stats{}, err
 	}

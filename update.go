@@ -37,11 +37,13 @@ type UpdateSpec struct {
 // Errors). The returned issue is the saved (normalized) one; render it
 // with IssueJSON over a fresh Index for the CLI-identical envelope.
 func (s *Store) Update(id string, spec UpdateSpec, now time.Time) (*Issue, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	id = strings.TrimSpace(id)
 	if id == "" {
 		return nil, errors.New("update needs an issue id")
 	}
-	iss, err := s.Load(id)
+	iss, err := s.load(id)
 	if err != nil {
 		return nil, err
 	}
@@ -98,10 +100,13 @@ func (s *Store) Update(id string, spec UpdateSpec, now time.Time) (*Issue, error
 	}
 	iss.UpdatedAt = NewT(now)
 	if spec.Claim {
-		if err := s.Claim(iss, spec.Actor, now); err != nil {
+		if err := s.claim(iss, spec.Actor, now); err != nil {
 			return nil, err
 		}
-	} else if err := s.Save(iss); err != nil {
+	} else if err := s.save(iss); err != nil {
+		return nil, err
+	}
+	if err := s.commitWrite("bleat: update " + iss.ID); err != nil {
 		return nil, err
 	}
 	return iss, nil

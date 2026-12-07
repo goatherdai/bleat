@@ -45,6 +45,8 @@ type CreateSpec struct {
 // the saved (normalized) one; render it with IssueJSON over a fresh Index for
 // the CLI-identical envelope.
 func (s *Store) Create(spec CreateSpec, now time.Time) (*Issue, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	if strings.TrimSpace(spec.Title) == "" {
 		return nil, errors.New("title required")
 	}
@@ -57,7 +59,7 @@ func (s *Store) Create(spec CreateSpec, now time.Time) (*Issue, error) {
 	if spec.Estimate != nil && *spec.Estimate < 0 {
 		return nil, fmt.Errorf("invalid estimate value %q", strconv.Itoa(*spec.Estimate))
 	}
-	cfg, err := s.Config()
+	cfg, err := s.config()
 	if err != nil {
 		return nil, err
 	}
@@ -69,7 +71,7 @@ func (s *Store) Create(spec CreateSpec, now time.Time) (*Issue, error) {
 			if sp.ID == "" || sp.ID == providedID {
 				continue
 			}
-			if !s.Exists(sp.ID) {
+			if !s.exists(sp.ID) {
 				return nil, fmt.Errorf("unknown dependency target: %s", sp.ID)
 			}
 			if sp.Reverse {
@@ -82,12 +84,12 @@ func (s *Store) Create(spec CreateSpec, now time.Time) (*Issue, error) {
 	id := providedID
 	reserved := false
 	if id == "" {
-		id, err = s.NewID(cfg.Prefix)
+		id, err = s.newID(cfg.Prefix)
 		if err != nil {
 			return nil, err
 		}
 		reserved = true
-	} else if s.Exists(id) {
+	} else if s.exists(id) {
 		return nil, fmt.Errorf("issue %s already exists", id)
 	}
 	iss := &Issue{
@@ -129,7 +131,7 @@ func (s *Store) Create(spec CreateSpec, now time.Time) (*Issue, error) {
 	wroteNew := false
 	rollback := func() {
 		if reserved || wroteNew {
-			_ = os.Remove(s.Path(id))
+			_ = os.Remove(s.path(id))
 		}
 	}
 	// DELIBERATE DEVIATION from cmdCreate's failure path (the success path
@@ -141,14 +143,14 @@ func (s *Store) Create(spec CreateSpec, now time.Time) (*Issue, error) {
 	// issue file (reserved OR explicitly written).
 	reverseIssues := make([]*Issue, 0, len(reverse))
 	for _, sp := range reverse {
-		other, err := s.Load(sp.ID)
+		other, err := s.load(sp.ID)
 		if err != nil {
 			rollback()
 			return nil, err
 		}
 		reverseIssues = append(reverseIssues, other)
 	}
-	if err := s.Save(iss); err != nil {
+	if err := s.save(iss); err != nil {
 		rollback()
 		return nil, err
 	}
@@ -159,10 +161,10 @@ func (s *Store) Create(spec CreateSpec, now time.Time) (*Issue, error) {
 			DependsOnID: id, Type: store.DepBlocks,
 			CreatedAt: store.NewT(now), CreatedBy: spec.Actor,
 		}) {
-			if err := s.Save(other); err != nil {
+			if err := s.save(other); err != nil {
 				for _, prev := range saved {
 					if prev.RemoveDependency(id, "") {
-						_ = s.Save(prev) // best-effort unwind
+						_ = s.save(prev) // best-effort unwind
 					}
 				}
 				rollback()
@@ -170,6 +172,9 @@ func (s *Store) Create(spec CreateSpec, now time.Time) (*Issue, error) {
 			}
 			saved = append(saved, other)
 		}
+	}
+	if err := s.commitWrite("bleat: create " + iss.ID); err != nil {
+		return nil, err
 	}
 	return iss, nil
 }
