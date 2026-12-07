@@ -6,6 +6,24 @@ import (
 	"path/filepath"
 )
 
+// EnsureRepoID returns the store's repo_id, generating and persisting one when
+// absent. Empty repo_id means file-only; setting it is the gate into canonical
+// mode. Idempotent: a re-init never regenerates an existing id.
+func (s *Store) EnsureRepoID() (string, error) {
+	cfg, err := s.Config()
+	if err != nil {
+		return "", err
+	}
+	if cfg.RepoID != "" {
+		return cfg.RepoID, nil
+	}
+	cfg.RepoID = NewUUID()
+	if err := s.writeConfig(cfg); err != nil {
+		return "", err
+	}
+	return cfg.RepoID, nil
+}
+
 // Canonical resolves the canonical store for s: if s carries a repo_id and the
 // central registry has an entry for it, it returns the canonical store (rooted
 // at <entry.Path>/.issues) and true. File-only stores (no repo_id) or an
