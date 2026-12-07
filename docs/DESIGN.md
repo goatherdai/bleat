@@ -345,9 +345,10 @@ D-read adds ONE additive, documented field to list/show envelopes (e.g.
   in the canonical clone. Test: create from location B → location A worktree
   `git status --porcelain` empty; canonical clone has the issue + a commit;
   a second clone pulls and sees it.
-- **P4 — workflow guide + cutover.** `docs/CANONICAL-STORE.md` multi-worktree
-  guide; decide per-repo opt-in (bleat dogfoods it only after P0–P3 + owner
-  sign-off, same as the M5 coexistence rule).
+- **P4 — workflow guide + opt-in cutover.** `bleat init --canonical` opts a repo
+  into canonical mode (the default `bleat init` stays file-only); finalize
+  `docs/CANONICAL-STORE.md`. bleat dogfoods canonical mode only after owner
+  sign-off, same as the M5 coexistence rule.
 
 ## Milestones
 

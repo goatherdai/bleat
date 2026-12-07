@@ -26,8 +26,10 @@ model and the target workflow once the phases land.
 
 ```bash
 # 1. First use of a repo on this machine (one-time, or after re-clone):
-bleat init                # generates repo-id if needed, sets up the canonical
-                          # clone and registers it in ~/.bleat/config.json
+bleat init --canonical    # opts into the canonical store: assigns a repo-id,
+                          # sets up ~/.bleat/stores/<repo-id>, registers it in
+                          # ~/.bleat/config.json, and commits the config
+# (a plain `bleat init` keeps the repo file-only)
 
 # 2. File / edit an issue from ANY checkout or directory (no worktree dirtying):
 bleat create "Fix the thing" --json

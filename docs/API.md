@@ -69,7 +69,7 @@ none. NO bd no-op globals.
 
 | verb | success output (--json) |
 |---|---|
-| `init --prefix <p> [--track-memories]` | `{"path","prefix","track_memories"}` |
+| `init --prefix <p> [--track-memories] [--canonical]` | `{"path","prefix","track_memories"}`. `--canonical` opts the repo into the canonical store (assigns a `repo_id`, materializes the canonical clone under `~/.bleat/stores/<repo-id>`, registers it in `~/.bleat/config.json`, and commits the config); non-git directories fall back to file-only. |
 | `create <title> [-d --description --design --acceptance -p -t -l --labels --assignee --id --deps --external-ref --estimate]` | issue object |
 | `show <id>...` | array of issue objects (with comments) |
 | `list [--status --priority --type --assignee --label --label-any --title --unassigned --no-assignee --limit --sort --parent]` | array (no default limit) |
