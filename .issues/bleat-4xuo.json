@@ -2,12 +2,14 @@
   "id": "bleat-4xuo",
   "title": "Canonical-store design: topology, discovery pointer, propagation, concurrency (bf4z prerequisite)",
   "description": "DESIGN deliverable that BLOCKS bf4z implementation. Plan: .agents/plans/bf4z-canonical-store/PLAN.md. Settle the forks before code, mirroring M7 design-first. Verified mechanics: bleat does NOT shell out to git (atomic os.Rename per file; commit/push/pull external; no sync verb); Discover honors BLEAT_DIR then cwd-walk; Config has only Prefix/TrackMemories (no location pointer); no in-process mutex (MCP layer holds it).\n\nDECISIONS TO SETTLE:\nD1 TOPOLOGY: canonical store = dedicated tracker worktree. (A) main-integral: worktree on main used only for tracker writes, code sessions on feature branches target it (repo-integral; main occupied). (B) dedicated bleat branch (orphan/long-lived) holding .issues, merge to main to publish (issue commits out of code rebases; less repo-integral). Recommend A; OWNER DECISION.\nD2 DISCOVERY POINTER (facade-first): extend Config with a canonical pointer; store.Discover reads + redirects so CLI/MCP/embedded yaah all inherit it. Pointer portability: path (simple, machine-specific, v1) vs branch/remote (portable, materialize-on-demand). BLEAT_DIR stays the explicit override. OWNER DECISION.\nD3 PROPAGATION: (a) stay file-only + document external git workflow (commit/push from canonical, pull elsewhere) — purest git-native, recommend v1; (b) a bleat sync verb orchestrating git (new git-binary dep + failure modes) — ergonomic follow-on; (c) auto-commit per write — not recommended.\nD4 CONCURRENCY: depends on cq5k (in-process mutex for embedded yaah); per-file atomic writes + git index-lock serialization + cross-machine non-ff retry. Sequence cq5k before/with implementation.\nD5 GUARANTEE + TESTS: code worktree status stays clean (writes go to canonical). Tests: create from location B asserts location A clean; propagation via commit/pull; multi-writer concurrency; pointer redirect.\nD6 EMBEDDING FOLLOW-ON (do not forget): MCP discovers from cwd -> must honor the pointer; embedded facade.Discover inherits it; requires cq5k. Design facade-first, NOT CLI-only env hacks. Link epic gmiv.\n\nOUTPUT: docs/DESIGN.md canonical-store section + decision record on D1/D2/D3 + a multi-worktree workflow guide. KEEP SEPARATE from M7 GitHub sync (human interface / generic backend); cross-location is git-native. ACCEPTANCE: design approved by owner; D1/D2/D3 decided; facade-first + embedding follow-on captured; implementation children filed.",
-  "status": "open",
+  "status": "closed",
   "priority": 1,
   "issue_type": "task",
   "created_at": "2026-12-06T23:18:20.778654896Z",
   "created_by": "greg",
-  "updated_at": "2026-12-07T02:03:30.771673861Z",
+  "updated_at": "2026-12-07T02:03:30.803311085Z",
+  "closed_at": "2026-12-07T02:03:30.803311085Z",
+  "close_reason": "Design record delivered: docs/DESIGN.md canonical-store section + decision record (D1-D6, D-read, D-write) + workflow guide docs/CANONICAL-STORE.md; all forks settled; implementation phased P0-P4 in bleat-xjb4.",
   "dependencies": [
     {
       "created_at": "2026-12-06T23:18:20.787937953Z",
