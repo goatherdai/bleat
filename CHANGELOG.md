@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.3.0](https://github.com/goatherdai/bleat/compare/v1.2.0...v1.3.0) (2026-12-07)
+
+
+### Features
+
+* commit-on-write and explicit bleat sync (bleat-npuk) ([d8a64f5](https://github.com/goatherdai/bleat/commit/d8a64f595b39aa08741698d53aaeeafa74ad0086))
+* concurrent facade, commit-on-write and explicit bleat sync ([ddc3862](https://github.com/goatherdai/bleat/commit/ddc3862a3f7bb3877bd2fecff53007378e7455a9))
+* make the facade Store safe for concurrent use (bleat-cq5k) ([1071254](https://github.com/goatherdai/bleat/commit/1071254872b7be6e0c0611afe57cc4858033f34f))
+
 ## [1.2.0](https://github.com/goatherdai/bleat/compare/v1.1.1...v1.2.0) (2026-12-07)
 
 
