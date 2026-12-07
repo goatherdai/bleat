@@ -7,7 +7,7 @@
   "issue_type": "epic",
   "created_at": "2026-12-06T23:37:14.545463565Z",
   "created_by": "greg",
-  "updated_at": "2026-12-07T01:13:28.006788870Z",
+  "updated_at": "2026-12-07T05:10:44.488753000Z",
   "comments": [
     {
       "id": "66f5876a-b9c7-49d9-b71d-6e5e4219f1e9",
@@ -26,6 +26,12 @@
       "author": "greg",
       "text": "bleat-npuk complete: facade+CLI commit-on-write and the explicit bleat sync verb. Remaining implementation child: bleat-xjb4 (canonical-store wiring, blocked by npuk + cq5k which are now done).",
       "created_at": "2026-12-07T01:13:28.006788600Z"
+    },
+    {
+      "id": "b9130c11-a024-4c43-82bb-12f8f0272c39",
+      "author": "greg",
+      "text": "bleat-xjb4 (canonical-store wiring) is complete — P0-P4 all landed in PR #23. Git-native core epic is now fully implemented; only M7 GitHub two-way sync (lo6d/zb8g), embedding gmiv, and the deferred bkc7 remain.",
+      "created_at": "2026-12-07T05:10:44.488752910Z"
     }
   ]
 }
