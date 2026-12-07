@@ -1,0 +1,32 @@
+{
+  "id": "bleat-du69",
+  "title": "internal/git: Git port + ExecGit adapter + fake + real-git tests",
+  "description": "Implement the foundational git seam from docs/GIT-SEAM.md under internal/git. This is the first implementation child of bleat-10jl and is grounded in the passing bleat-22n5 prototype (.scratch/git-seam-spike/ in the prototype worktree). Deliver: (1) Git port with Init, Clone, CommitAll, Push, Fetch, PullRebase, AbortRebase, Status, RevParse, CurrentBranch — scoped to the common subset both os/exec and a future go-git adapter can honor. (2) ExecGit adapter using os/exec only (stdlib); per-call -c user.name/user.email identity; git status --porcelain=v1 -z with core.quotepath=false; no-op commit -> (\"\", nil) by inspecting stdout AND stderr; detached-HEAD detection via symbolic-ref -q exit-1 empty-stderr signature. (3) Neutral contract: Author/Status results, *Error{Kind,Op,ExitCode,Stderr,Stdout} with 9 kinds (NotARepo/NoRemote/Conflict/Dirty/DetachedHead/AuthFailed/Network/NonFastForward/Unknown), no exec.ExitError leak; non-ff markers checked BEFORE conflict markers and uppercase CONFLICT anchored; no lowercase substring on paths. (4) PushWithRetry policy on top of the port: non-ff -> fetch -> rebase -> push; conflict -> abort, leaving caller state intact. (5) Fake Git for unit tests (configurable func fields + call recording) and real-git integration tests using t.TempDir() + local bare remotes (skip cleanly when git binary missing). Keep internal/store git-free, do NOT touch existing verb envelopes, do NOT add third-party deps, do NOT wire into CLI/facade yet.",
+  "acceptance_criteria": "go build/vet/test clean; fake-Git unit tests cover classify ordering (path with \"Conflict\" must still yield NonFastForward), no-op commit, and PushWithRetry success/non-ff/conflict paths; real-git integration tests prove adapter ops, ahead/behind after Fetch, neutral error mapping (t.TempDir outside any repo), no-dirty writes to a separate clone, divergent-writer non-ff retry with no loss, and conflict abort restoring HEAD/tree/content; all test repos live outside the working tree so git status stays clean; root facade remains stdlib-only and existing CLI/MCP envelopes unchanged.",
+  "status": "closed",
+  "priority": 1,
+  "issue_type": "task",
+  "assignee": "greg",
+  "created_at": "2026-12-07T00:25:53.268886886Z",
+  "created_by": "greg",
+  "updated_at": "2026-12-07T00:28:38.639934171Z",
+  "started_at": "2026-12-07T00:26:24.260793326Z",
+  "closed_at": "2026-12-07T00:28:38.639934171Z",
+  "close_reason": "internal/git implemented: Git port, ExecGit adapter, neutral error contract, FakeGit + PushWithRetry policy, unit + real-git integration tests. gofmt/vet clean, go test ./... green, facade zero-dep and verb envelopes unchanged. Follow-ons bleat-npuk (sync wiring) and bleat-xjb4 (canonical store).",
+  "dependencies": [
+    {
+      "created_at": "2026-12-07T00:26:21.231706368Z",
+      "created_by": "greg",
+      "depends_on_id": "bleat-jmsc",
+      "type": "related"
+    }
+  ],
+  "comments": [
+    {
+      "id": "12176bbc-3a25-405b-ab25-142b355e15a2",
+      "author": "greg",
+      "text": "IMPLEMENTED in internal/git/ (new package, no production code changed elsewhere, no third-party deps, no go.mod change): git.go = Git port + Author/Status; errors.go = neutral *Error{Kind,Op,ExitCode,Stderr,Stdout} with 9 kinds and the spike-hardened classify (non-ff before conflict, uppercase CONFLICT anchored, bad-repository mapped, no-op detection on stdout); exec.go = ExecGit adapter (per-call -c identity, porcelain=v1 -z with quotepath=false, detached-HEAD signature, ahead/behind after Fetch); policy.go = PushWithRetry (fetch/rebase/retry, abort on conflict); fake.go = FakeGit with configurable per-op funcs + call recording.\n\nTESTS: git_test.go (classify table incl. path-with-Conflict false-positive regression, no-op detection, porcelain rename parsing, 4 PushWithRetry policy cases) + integration_test.go (6 real-git tests using t.TempDir + file:// bare remotes: adapter ops, neutral error mapping/no ExitError leak, canonical no-dirty flow, divergent-writer no-loss retry, conflict abort no-loss, empty-clone pull). All pass; gofmt/vet clean; full repo go test ./... green; test repos outside the working tree (git status has no test leftovers). Root facade still imports only stdlib + internal/store; existing verb envelopes untouched.\n\nNOT DONE (by design, tracked in bleat-npuk / bleat-xjb4): no CLI/facade wiring, no bleat sync verb, no canonical-store discovery, no commit-scoping change (CommitAll still stages add -A per the open decision), author identity source still an open decision in docs/GIT-SEAM.md.",
+      "created_at": "2026-12-07T00:28:38.632741380Z"
+    }
+  ]
+}

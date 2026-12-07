@@ -1,0 +1,27 @@
+{
+  "id": "bleat-zb8g",
+  "title": "M7 design: GitHub pull conflict model + identity mapping",
+  "description": "Design deliverable that BLOCKS M7 implementation. Settle the hard decisions pull introduces (the v1 'bidirectional GitHub merge' non-goal). Output: docs/DESIGN.md M7 section + docs/API.md pull verb contract + a conflict-policy decision record.\n\nDESIGN QUESTIONS:\n1. IDENTITY MAPPING: GitHub issue # <-> bleat id via metadata.sync.number (mirror-owned bookmark, the ONLY trustworthy source per github.go) + external_ref. GitHub-only issues (no bleat counterpart) -> mint new bleat ids (prefix, collision avoidance). Never trust a foreign-repo external_ref (push already guards this).\n2. CONFLICT MODEL (the crux): 3-way merge with metadata.sync.hash as the last-pushed base. Local-edited + remote-edited since last sync -> define deterministic resolution: bleat-wins / github-wins / field-level merge / manual-conflict-report. Decide per-field vs whole-issue, and how conflicts surface (dry-run warnings, exit code, a conflicts envelope).\n3. STATE RECONCILIATION: open/closed both directions; GitHub-side deletions/locks/transfers; label/assignee/milestone mapping (bleat has labels/assignee/priority/type; GitHub has labels/assignee/milestone/state). What maps, what is ignored, what is lossy.\n4. COMMENTS: push currently create-missing only (edits NOT re-synced in v1). Decide pull comment policy (create-missing reverse? two-way edits? author/timestamp mapping).\n5. SYNC BOOKKEEPING: when pull advances metadata.sync (hash/pushed_at/number) vs push; ensure pull does not clobber a pending local edit or a mirror-owned bookmark; define the post-pull bookmark state.\n6. PARITY + OPS: github pull --dry-run plan envelope parity with push; reuse github_api.go auth/rate-limit/pagination; idempotence (pull twice = no-op).\n\nCONSTRAINTS: facade stdlib-only; no go-floor raise; CLI/MCP one-schema contract preserved; design must keep the additive-only facade contract stable. Depends on nothing; blocks the M7 epic's implementation children.",
+  "status": "open",
+  "priority": 1,
+  "issue_type": "task",
+  "created_at": "2026-12-06T23:04:34.249809058Z",
+  "created_by": "greg",
+  "updated_at": "2026-12-06T23:12:35.872936535Z",
+  "dependencies": [
+    {
+      "created_at": "2026-12-06T23:04:34.258806304Z",
+      "created_by": "greg",
+      "depends_on_id": "bleat-lo6d",
+      "type": "parent"
+    }
+  ],
+  "comments": [
+    {
+      "id": "478a41dd-c24e-4958-a4af-f6273aa1aa74",
+      "author": "greg",
+      "text": "OWNER sync motivations + scope (2026-12-06): GitHub sync serves TWO distinct purposes — keep them separate. (1) HUMAN-MACHINE INTERFACE: publish bleat's machine/LLM view into GitHub's human view and back, so GitHub works as a collaboration interface. Consider a GENERIC pluggable backend adapter so GitHub is not hardcoded (could target GitLab/other or a custom human view) — design the remote seam as an interface, GitHub one implementation. (2) CROSS-LOCATION issue creation (add a bleat to a repo from another worktree/location without dirtying an active session) is NOT GitHub's job — it is git-native, tracked separately in the canonical-store issue (related). Do not solve cross-location via GitHub. SYNC-SCOPE DECISION for embedding: build pull FACADE-FIRST (hoist the github plan/apply logic from internal/cli into the facade or a public sync package, keep CLI/MCP thin) so yaah embedding can use sync in-process; this also settles the embedding epic's GitHub-sync-scope question. The conflict model (this issue's crux) must account for a generic backend, not GitHub-specific assumptions.",
+      "created_at": "2026-12-06T23:12:35.872936345Z"
+    }
+  ]
+}

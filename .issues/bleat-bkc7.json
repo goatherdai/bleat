@@ -1,0 +1,20 @@
+{
+  "id": "bleat-bkc7",
+  "title": "Live-validate AuthFailed/Network kinds against a real remote",
+  "description": "Follow-up from OWNER DECISION 2026-12-07 (docs/GIT-SEAM.md question 4): AuthFailed and Network kinds in internal/git are mapped from git's documented message patterns but were never exercised — the bleat-22n5 spike was offline-only. Decision: pin golden stderr fixtures in unit tests now (done in internal/git/git_test.go), keep both kinds marked provisional, and validate against a real remote before CLI/facade surfaces them as actionable errors. Needs network access and possibly credentials; trigger auth failure (bad token/SSH key) and network failure (unresolvable host/refused connection), confirm classify() output, update fixtures and remove the provisional marker. Do not block bleat-npuk on this.",
+  "acceptance_criteria": "Real-remote tests or a recorded live-capture transcript prove AuthFailed and Network classify correctly; golden fixtures updated; docs/GIT-SEAM.md provisional marker removed; no credentials committed.",
+  "status": "open",
+  "priority": 3,
+  "issue_type": "task",
+  "created_at": "2026-12-07T00:38:51.352685050Z",
+  "created_by": "greg",
+  "updated_at": "2026-12-07T00:38:58.052446328Z",
+  "dependencies": [
+    {
+      "created_at": "2026-12-07T00:38:58.052446038Z",
+      "created_by": "greg",
+      "depends_on_id": "bleat-du69",
+      "type": "related"
+    }
+  ]
+}

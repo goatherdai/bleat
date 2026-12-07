@@ -1,0 +1,39 @@
+{
+  "id": "bleat-gmiv",
+  "title": "Library embedding readiness (yaah in-process)",
+  "description": "Make the bleat facade safe and complete for yaah to embed in-process (batteries-included), replacing MCP/CLI-only integration. The facade is already comprehensive and stdlib-only (Discover/Init, query, mutations, memories, Doctor, Import/Export, renderers, aliased types); the package bleat doc names yaah as the consumer. Remaining gaps are children: (1) concurrency contract — no synchronization in facade or internal/store; the serializing mutex lives only in the MCP layer, so in-process concurrent use is unsafe/undocumented (BLOCKING); (2) context ergonomics (optional); (3) facade/MCP submodule split for literal zero-dep (optional). The GitHub-sync facade scope decision lives in the M7 design issue bleat-zb8g (build pull facade-first so embedding can use it in-process). yaah-side work (add dep, wrap Store behind the yaah tracker interface, swap MCP/CLI for in-process) is NOT in this repo. ACCEPTANCE: concurrency contract decided + implemented/documented; embedded surface scope settled; facade additive-only contract stable; a compile-checked embedding example.",
+  "status": "open",
+  "priority": 2,
+  "issue_type": "epic",
+  "created_at": "2026-12-06T23:12:35.791635419Z",
+  "created_by": "greg",
+  "updated_at": "2026-12-07T00:26:21.252012329Z",
+  "dependencies": [
+    {
+      "created_at": "2026-12-06T23:12:35.867326319Z",
+      "created_by": "greg",
+      "depends_on_id": "bleat-lo6d",
+      "type": "related"
+    },
+    {
+      "created_at": "2026-12-06T23:37:14.572190610Z",
+      "created_by": "greg",
+      "depends_on_id": "bleat-10jl",
+      "type": "related"
+    },
+    {
+      "created_at": "2026-12-07T00:26:21.252011869Z",
+      "created_by": "greg",
+      "depends_on_id": "bleat-du69",
+      "type": "related"
+    }
+  ],
+  "comments": [
+    {
+      "id": "6d52e170-d881-4626-ba68-05b56270c82e",
+      "author": "greg",
+      "text": "FOLLOW-ON linkage (owner: do not forget embedding): the canonical-store feature bf4z (design child filed) must be facade-first — its discovery/config-pointer lives in store.Discover so embedded yaah inherits it, and it depends on the cq5k concurrency contract. When bf4z is designed/implemented, keep the embedded in-process path working (no CLI-only env hacks). bf4z related-linked to this epic.",
+      "created_at": "2026-12-06T23:18:20.805321883Z"
+    }
+  ]
+}
