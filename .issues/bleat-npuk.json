@@ -1,0 +1,26 @@
+{
+  "id": "bleat-npuk",
+  "title": "Commit-on-write + explicit bleat sync (git-aware CLI/facade wiring)",
+  "description": "Wire the git seam into the write path and CLI after the foundational seam (bleat-du69) lands and the owner settles docs/GIT-SEAM.md open decisions 1-3: commit granularity (recommend commit-per-mutation, staging scoped to .issues/ instead of add -A), explicit `bleat sync` verb shape + envelope (commit locally on write, push/pull via explicit sync, auto-push later), and conflict/failure handling surfaced through CLI and facade. Must not change existing verb envelopes (docs/API.md) and must keep the facade stdlib-only. Include fake-Git unit tests at the orchestration layer and a real-git integration test for the end-to-end write->commit->sync path.",
+  "acceptance_criteria": "bleat sync (or chosen shape) has a documented envelope matching docs/API.md conventions; issue writes commit only .issues/ changes; conflict surfaces as a neutral Kind with lossless abort; existing verb output bytes unchanged; facade still imports no third-party packages.",
+  "status": "open",
+  "priority": 2,
+  "issue_type": "task",
+  "created_at": "2026-12-07T00:25:58.083451435Z",
+  "created_by": "greg",
+  "updated_at": "2026-12-07T00:26:21.239138061Z",
+  "dependencies": [
+    {
+      "created_at": "2026-12-07T00:26:21.211961209Z",
+      "created_by": "greg",
+      "depends_on_id": "bleat-du69",
+      "type": "blocks"
+    },
+    {
+      "created_at": "2026-12-07T00:26:21.239137791Z",
+      "created_by": "greg",
+      "depends_on_id": "bleat-jmsc",
+      "type": "related"
+    }
+  ]
+}

@@ -1,0 +1,32 @@
+{
+  "id": "bleat-eo02",
+  "title": "Apply settled seam decisions: CommitPaths + LoadAuthor",
+  "description": "Apply the owner decisions settled 2026-12-07 (docs/GIT-SEAM.md) to the closed seam package: (1) decision 1 — add CommitPaths(dir, paths, message, author) to the Git port, ExecGit and FakeGit; stage ONLY the given paths (issue writes use [\".issues/\"]) so unrelated files in the canonical clone can never enter a tracker commit; keep CommitAll (add -A) for full-repo ops. (2) decision 5 — add LoadAuthor(dir) at the edge: read git config user.name/user.email and pass them per-call via -c; return ErrNoIdentity with a clear 'configure git identity' message when either is unset; no ambient-config dependence inside the adapter. Add unit and real-git tests proving scoped staging leaves an unrelated untracked file untouched and that LoadAuthor succeeds/fails correctly. No CLI/facade wiring, no envelope changes, no third-party deps.",
+  "acceptance_criteria": "Git port/ExecGit/FakeGit expose CommitPaths; gofmt/vet/go test ./... clean; integration test writes .issues/ plus an unrelated file and proves only the former is committed; LoadAuthor tests cover configured and unset identity; root facade remains stdlib-only.",
+  "status": "closed",
+  "priority": 1,
+  "issue_type": "task",
+  "assignee": "greg",
+  "created_at": "2026-12-07T00:45:23.966835183Z",
+  "created_by": "greg",
+  "updated_at": "2026-12-07T00:46:35.896770648Z",
+  "started_at": "2026-12-07T00:45:28.205088913Z",
+  "closed_at": "2026-12-07T00:46:35.896770648Z",
+  "close_reason": "Applied owner decisions 1 and 5: CommitPaths (scoped .issues/ staging) + LoadAuthor/ErrNoIdentity; unit + real-git tests green, facade zero-dep preserved.",
+  "dependencies": [
+    {
+      "created_at": "2026-12-07T00:45:28.197776881Z",
+      "created_by": "greg",
+      "depends_on_id": "bleat-jmsc",
+      "type": "related"
+    }
+  ],
+  "comments": [
+    {
+      "id": "d8b2c5ac-05b9-496f-8a8f-5fd58a5ab7bf",
+      "author": "greg",
+      "text": "Applied the 2026-12-07 owner decisions to internal/git. Decision 1: Git port + ExecGit + FakeGit now expose CommitPaths(dir, paths, message, author); ExecGit stages exactly the paths after `--` (issue writes pass [\".issues/\"]), CommitAll retains add -A for full-repo ops. Decision 5: new author.go provides LoadAuthor(dir) — reads git config user.name/user.email at the edge and passes them per-call via -c; ErrNoIdentity when either is unset (empty local values override global config, tested). New integration test writes .issues/ plus an unrelated file and proves only the former is committed; LoadAuthor covered for configured/unset identity. gofmt/vet/go test ./... green; root facade still stdlib-only; no envelope changes.",
+      "created_at": "2026-12-07T00:46:35.887141768Z"
+    }
+  ]
+}

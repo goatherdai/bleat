@@ -1,0 +1,19 @@
+{
+  "id": "bleat-lo6d",
+  "title": "M7: GitHub pull / two-way sync (design-first)",
+  "description": "Reverse the v1 non-goal 'bidirectional GitHub merge' (docs/DESIGN.md): pull GitHub issues into bleat and reconcile two-way edits. DESIGN-FIRST — settle the conflict/merge model before implementation, mirroring how the facade/M6 were designed before building.\n\nREUSE the shipped push machinery (M4, bleat-5zl8/cqnb): internal/cli/github.go plan/apply model, identity matching via metadata.sync bookmark (the GitHub issue number this mirror owns) + external_ref, change detection via metadata.sync.hash, and internal/cli/github_api.go REST/auth/pagination. Pull is the reverse direction over the same seams.\n\nCRUX (the v1 non-goal's reason): two-way conflict resolution. When a bleat issue is edited locally AND its GitHub mirror edited remotely, a 3-way merge is needed; metadata.sync.hash is the last-pushed base that makes it possible. The design issue (child) must settle this before any pull code.\n\nCHILDREN: (1) design issue — conflict model + identity mapping + state/comment reconciliation + dry-run parity contract (blocks implementation); (2..n) implementation issues filed AFTER design approval: pull verb, conflict resolution, comment/closed reconciliation, --dry-run parity, docs (DESIGN.md M7 + API.md pull contract).\n\nACCEPTANCE: design doc + conflict-policy decision record approved; github pull verb with --dry-run plan parity (like push); deterministic two-way conflict policy defined + tested; robust identity mapping (GitHub-only issues -> new bleat ids, no clobber of mirror-owned bookmarks); no data loss; facade stays stdlib-only, MCP/CLI parity preserved.",
+  "status": "open",
+  "priority": 2,
+  "issue_type": "epic",
+  "created_at": "2026-12-06T23:04:34.236966471Z",
+  "created_by": "greg",
+  "updated_at": "2026-12-06T23:37:14.566463722Z",
+  "dependencies": [
+    {
+      "created_at": "2026-12-06T23:37:14.566463492Z",
+      "created_by": "greg",
+      "depends_on_id": "bleat-10jl",
+      "type": "related"
+    }
+  ]
+}

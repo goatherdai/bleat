@@ -1,0 +1,32 @@
+{
+  "id": "bleat-xjb4",
+  "title": "Canonical-store wiring (bf4z) on the git seam",
+  "description": "Implement the canonical-store flow from bleat-bf4z / bleat-4xuo on top of the git seam and the git-aware write path: UUID repo-id in .issues/config.json, ~/.bleat/config.json registry (repo-id -> {canonical path, remote}), canonical clone at ~/.bleat/stores/<repo-id>, discovery redirect so issues created from any dev worktree write ONLY to the canonical clone and never dirty the session worktree. Requires bleat-cq5k concurrency contract (in-process mutex + git index-lock serialization) before multi-writer support; cross-machine non-ff retry uses the port's PushWithRetry policy. Keep M7 GitHub sync (bleat-lo6d/bleat-zb8g) separate — cross-location propagation is git's job.",
+  "acceptance_criteria": "Documented + tested create-from-another-location flow: dev worktree `git status --porcelain` is empty after writes; canonical registry discovery works via repo-id; new clone/pull sees issues byte-exact; concurrent writers lose nothing; concurrency contract from cq5k implemented; no GitHub sync coupling.",
+  "status": "open",
+  "priority": 2,
+  "issue_type": "task",
+  "created_at": "2026-12-07T00:26:02.927962164Z",
+  "created_by": "greg",
+  "updated_at": "2026-12-07T00:26:21.245441909Z",
+  "dependencies": [
+    {
+      "created_at": "2026-12-07T00:26:21.218755000Z",
+      "created_by": "greg",
+      "depends_on_id": "bleat-npuk",
+      "type": "blocks"
+    },
+    {
+      "created_at": "2026-12-07T00:26:21.225420500Z",
+      "created_by": "greg",
+      "depends_on_id": "bleat-cq5k",
+      "type": "blocks"
+    },
+    {
+      "created_at": "2026-12-07T00:26:21.245441609Z",
+      "created_by": "greg",
+      "depends_on_id": "bleat-bf4z",
+      "type": "related"
+    }
+  ]
+}

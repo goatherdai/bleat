@@ -1,0 +1,39 @@
+{
+  "id": "bleat-bf4z",
+  "title": "Git-native canonical store: cross-location issue creation without dirtying sessions",
+  "description": "PROBLEM: bleat is repo-integral — Discover walks up from cwd to .issues (BLEAT_DIR overrides; --dir is init-only). A session in a git WORKTREE writes issues into that worktree's own .issues checkout, dirtying its git status; adding a bleat to a repo from ANOTHER location has no clean canonical target. OWNER NEED: add an issue to the yaah repo from another location/worktree while an active session runs in a worktree, WITHOUT dirtying that session. KEY PRINCIPLE: bleat is git-native, so cross-location sync should ride GIT itself (commit/push/pull), NOT GitHub. GitHub sync (M7) is the human-machine interface concern; cross-location/multi-worktree is git's job — do not conflate them. EXISTING LEVER: BLEAT_DIR already names a canonical .issues dir from any location (store.Discover honors it first); writing via BLEAT_DIR to a canonical store never touches the session worktree. DESIGN OPTIONS: (1) dedicated tracker worktree/branch — git worktree add a separate checkout (or an orphan branch holding only .issues); all bleat ops target it via BLEAT_DIR; code worktrees carry no .issues writes; issues propagate via push/pull and merge to main; concurrency via file-per-issue + git non-fast-forward pull/rebase/retry (already in DESIGN.md). (2) a config pointer (bleat Config or repo-level config) naming the canonical store location/branch/remote so discovery is not purely cwd/env. (3) document the multi-worktree/multi-location workflow + the no-session-dirtying guarantee. ACCEPTANCE: a documented + tested pattern for adding issues from another location/worktree without dirtying an active session; canonical-store discovery (BLEAT_DIR and/or config pointer); concurrency-safe multi-writer; clear separation from GitHub sync.",
+  "status": "open",
+  "priority": 2,
+  "issue_type": "task",
+  "created_at": "2026-12-06T23:12:35.834055462Z",
+  "created_by": "greg",
+  "updated_at": "2026-12-06T23:37:14.555537607Z",
+  "dependencies": [
+    {
+      "created_at": "2026-12-06T23:12:35.861700743Z",
+      "created_by": "greg",
+      "depends_on_id": "bleat-lo6d",
+      "type": "related"
+    },
+    {
+      "created_at": "2026-12-06T23:18:20.793775050Z",
+      "created_by": "greg",
+      "depends_on_id": "bleat-gmiv",
+      "type": "related"
+    },
+    {
+      "created_at": "2026-12-06T23:37:14.555537297Z",
+      "created_by": "greg",
+      "depends_on_id": "bleat-10jl",
+      "type": "related"
+    }
+  ],
+  "comments": [
+    {
+      "id": "20f5b524-ec2e-4b86-a510-a4a8b798e041",
+      "author": "greg",
+      "text": "Design-first (owner: plan it well before taking it on; keep embedding as a follow-on). Plan: .agents/plans/bf4z-canonical-store/PLAN.md. Design prerequisite child: bleat-4xuo (settles topology D1, discovery pointer D2, propagation D3, concurrency D4, no-dirty guarantee D5, embedding follow-on D6). Key verified fact: bleat never shells out to git — file-only atomic writes; propagation is external git, so the canonical-store design must decide whether to stay file-only (v1) or add a sync verb. Facade-first so the embedding epic gmiv is a clean follow-on; cq5k concurrency is a prerequisite. Cross-location is git-native, separate from M7 GitHub sync.",
+      "created_at": "2026-12-06T23:18:20.799576907Z"
+    }
+  ]
+}

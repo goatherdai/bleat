@@ -1,0 +1,35 @@
+{
+  "id": "bleat-jmsc",
+  "title": "Git seam design: interface op-set, neutral error contract, commit/sync semantics",
+  "description": "Design deliverable under the git-native-core epic bleat-10jl; informed by the spike. SETTLE: (1) Git interface op-set — init/clone, add+commit, push/pull/fetch, status (clean/dirty/ahead/behind), rev-parse, current-branch/checkout, merge-or-rebase for non-ff retry, config/remote read; worktree ops only if linked worktrees used. Scope to the COMMON SUBSET os/exec and a future go-git can both honor. (2) NEUTRAL contract — implementation-neutral results (commit SHA, refs, ahead/behind) + error KINDS (NotARepo/NoRemote/Conflict/Dirty/DetachedHead/AuthFailed/Network), no exec.ExitError or go-git types leak. (3) commit-per-mutation vs batched; auto-push vs explicit bleat sync (lean: commit locally on write, push/pull via explicit sync, auto later). (4) git failure handling. (5) concurrency = cq5k in-process mutex + git index-lock serialization + cross-machine non-ff retry. (6) facade stdlib-only via os/exec; go-git isolated in its own module for a later swap; callers depend on the interface, adapter wired at the edge. OUTPUT: interface contract doc + semantics decision record. Blocks the epic implementation children.",
+  "status": "closed",
+  "priority": 1,
+  "issue_type": "task",
+  "created_at": "2026-12-06T23:38:37.363826790Z",
+  "created_by": "greg",
+  "updated_at": "2026-12-07T00:24:03.740845618Z",
+  "closed_at": "2026-12-07T00:24:03.740845618Z",
+  "close_reason": "Design record delivered: docs/GIT-SEAM.md pins the Git interface/neutral error contract and records semantics decisions from owner + spike bleat-22n5. Four owner confirmations for implementation are listed in the doc and in the last comment.",
+  "dependencies": [
+    {
+      "created_at": "2026-12-06T23:38:37.383598692Z",
+      "created_by": "greg",
+      "depends_on_id": "bleat-10jl",
+      "type": "parent"
+    }
+  ],
+  "comments": [
+    {
+      "id": "612ca498-52a6-419f-80fa-0ca5fd86e813",
+      "author": "greg",
+      "text": "SPIKE INPUTS for the seam design (bleat-22n5 now closed; full report at .yaah/goatherd-worktrees/proposal-1796600340296266669-5/.scratch/git-seam-spike/REPORT.md).\n\nVALIDATED OP-SET (6/6 real-git tests pass): Init(dir,bare,branch), Clone(url,dir), CommitAll(dir,msg,author)→sha or (\"\",nil) no-op, Push(dir,remote,branch), Fetch(dir,remote), PullRebase(dir,remote,branch,author), AbortRebase(dir), Status(dir)→{Clean,Entries,Branch,Detached,HasUpstream,Ahead,Behind}, RevParse(dir,ref), CurrentBranch(dir)→KindDetachedHead. Two additions to your list: AbortRebase is needed for lossless conflict recovery; config/remote read remains unproven. Linked-worktree ops were NOT prototyped (native-only — keep out of common port).\n\nNEUTRAL CONTRACT: your kind list needs NonFastForward (distinct from Conflict — push rejection vs rebase conflict) and Unknown. Error carries Stderr AND Stdout (git's no-op message is on stdout); no exec.ExitError leaks. Per-call Author via `git -c` avoids ambient-config dependence. Keep non-ff recovery as POLICY on top of the port (PushWithRetry: non-ff → fetch → rebase → push; conflict → abort restores caller state), not an interface primitive.\n\nDESIGN DECISIONS STILL OPEN: (a) CommitAll currently does `add -A` — unsafe in real code worktrees; settle commit-per-mutation vs batched AND scope to .issues/ (canonical store is the write target). (b) commit locally on write vs explicit bleat sync vs auto-push. (c) conflict policy after abort (surface to user vs continue/skip). (d) index-lock serialization for same-clone writers → cq5k. (e) AuthFailed/Network kinds are pattern-only, unverified offline — need live tests before relying on them.\n\nBRITTLENESS WARNING: git exit codes are unusable (1 for nearly everything); classification is stderr-pattern-driven. A naive lowercase \"conflict\" match false-positived on a remote URL containing the test name; order non-ff checks first, match uppercase CONFLICT markers, pin golden stderr fixtures across git versions, use status --porcelain=v1 -z + core.quotepath=false, and accept that bad-remote vs missing-path are irreducible to one NoRemote kind. Missing-path clone and empty-destination push produce DIFFERENT message families. Detached HEAD needs the exit-1/empty-stderr signature. Ahead/behind require Fetch (stale tracking refs).\n\ngo-git swap is feasible: common-subset port, backend-agnostic policy, reusable Kind mapping; defer dependency until embedding (gmiv) justifies it.",
+      "created_at": "2026-12-07T00:07:17.340430687Z"
+    },
+    {
+      "id": "3323c01e-2db5-473c-b9c1-8858e269988f",
+      "author": "greg",
+      "text": "DESIGN RECORD DELIVERED: docs/GIT-SEAM.md (added; docs/DESIGN.md now points to it). Part I pins the Git port (Init/Clone/CommitAll/Push/Fetch/PullRebase/AbortRebase/Status/RevParse/CurrentBranch), neutral Author/Status and *Error{Kind,Op,ExitCode,Stderr,Stdout} with 9 kinds, the no-leak rule, per-call -c identity, porcelain-v1 -z status, non-ff policy outside the port, and the classification ordering/anchoring rules from the spike. Part II is the semantics decision table: owner-settled items (native os/exec now, go-git later behind the port, git-free store, canonical clone + UUID registry owned by bleat, explicit sync, cq5k concurrency) plus agent recommendations. No production code changed.\n\nFOUR CONFIRMATIONS recorded in the doc's \"Open decisions\" section, needed before implementation children are filed: (1) commit-per-mutation vs batched + scope staging to .issues/ (spike's add -A is unsafe in code worktrees); (2) sequence cq5k mutex before multi-writer canonical support; (3) bleat sync verb shape + envelope; (4) live validation of AuthFailed/Network mapping. Treat these as owner review items, not guessed defaults. Evidence: bleat-22n5 (closed) 6/6 spike tests; full report in its comment and in the worktree scratch REPORT.md.",
+      "created_at": "2026-12-07T00:24:03.724848150Z"
+    }
+  ]
+}

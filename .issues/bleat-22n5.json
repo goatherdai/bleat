@@ -1,0 +1,37 @@
+{
+  "id": "bleat-22n5",
+  "title": "Spike: os/exec git seam + canonical-store mechanics (throwaway prototype)",
+  "description": "Time-boxed throwaway spike validating the git-native canonical-store mechanics with an os/exec git seam, using LOCAL repos (a bare remote + clones; NO network/GitHub). PROVE: (1) ExecGit adapter (os/exec) — clone, init, commit-all->sha, push, pull/fetch, status, rev-parse, current-branch, and non-fast-forward retry (fetch+rebase or merge). (2) Canonical-store flow — generate UUID repo-id + write .issues/config.json; clone canonical to a central dir; register in a central config (repo-id -> path); create an issue FROM a dev worktree -> writes to the canonical clone .issues + commits there; ASSERT the dev worktree git status stays CLEAN; sync push canonical->bare remote; a second clone pulls -> sees the issue. (3) Concurrent divergent writers -> non-ff pull/rebase/retry resolves without loss. (4) Neutral error mapping feasibility (NotARepo/NoRemote/Conflict/Dirty/etc.). REPORT (the deliverable): the validated Git interface definition (Go), what worked, gotchas (porcelain parsing, error mapping, retry, worktree/native-git interop), risks for real implementation, and go-git swap feasibility notes. Build the prototype in .scratch/ (throwaway); DO NOT modify production packages or go.mod. Findings inform the seam-design issue.",
+  "status": "closed",
+  "priority": 1,
+  "issue_type": "task",
+  "assignee": "greg",
+  "created_at": "2026-12-06T23:38:37.373842622Z",
+  "created_by": "greg",
+  "updated_at": "2026-12-07T00:07:00.308154408Z",
+  "started_at": "2026-12-06T23:39:00.280358789Z",
+  "closed_at": "2026-12-07T00:07:00.308154408Z",
+  "close_reason": "Spike complete: seam interface + ExecGit adapter + neutral error contract proven locally; 6/6 go tests pass (canonical no-dirty flow, concurrent no-loss retry, content-conflict abort, neutral error mapping, empty-clone pull, adapter ops). Four gotchas fixed with regression coverage; REPORT.md in worktree scratch; findings posted on issue. Follow-ons jmsc/4xuo/cq5k/10jl.",
+  "dependencies": [
+    {
+      "created_at": "2026-12-06T23:38:37.389387571Z",
+      "created_by": "greg",
+      "depends_on_id": "bleat-10jl",
+      "type": "parent"
+    },
+    {
+      "created_at": "2026-12-06T23:38:37.394825788Z",
+      "created_by": "greg",
+      "depends_on_id": "bleat-jmsc",
+      "type": "related"
+    }
+  ],
+  "comments": [
+    {
+      "id": "2ee8380c-f922-4a13-942f-071275cb13d4",
+      "author": "greg",
+      "text": "SPIKE COMPLETE — took over from the dead session; prototype finished in .yaah/goatherd-worktrees/proposal-1796600340296266669-5/.scratch/git-seam-spike/ (git.go, errors.go, spike_test.go, REPORT.md). Throwaway only: no production packages or go.mod touched. Final host verification: gofmt clean, go vet clean, go test ./... → 6/6 PASS.\n\nVALIDATED SEAM (Go): Git interface = Init/Clone/CommitAll/Push/Fetch/PullRebase/AbortRebase/Status/RevParse/CurrentBranch — common subset both os/exec and go-git can honor. Neutral Author/Status results; *Error{Kind,Op,ExitCode,Stderr,Stdout} with Kind ∈ NotARepo/NoRemote/Conflict/Dirty/DetachedHead/AuthFailed/Network/NonFastForward/Unknown; no exec.ExitError leaks (asserted). Per-call git -c identity so no ambient config needed. PushWithRetry is POLICY on top of the port (push → non-ff → fetch → rebase → push; conflict aborts rebase and restores caller state), not an interface method.\n\nPROVEN: (1) ExecGit ops on local bare remote + clones: commit→sha, no-op→(\"\",nil), ahead/behind stale-ref gotcha + Fetch, detached HEAD, neutral errors. (2) Canonical flow: UUID repo-id + config.json, registry repo-id → {path,remote}, issue created from dev clone writes+commits ONLY in central clone — hard assertion dev `git status --porcelain` EMPTY (no dirty); push → second clone sees it byte-exact; dev pulls, stays clean. (3) Concurrent divergent writers: non-ff rejection → fetch/rebase/retry → both issues byte-exact, 3-commit linear history, lagging writer converges. (4) True content conflict: KindConflict + AbortRebase restores pre-rebase HEAD, clean tree, content intact — no loss. (5) Neutral error mapping for live offline failures. (6) Empty-clone pull works with explicit remote/branch (preliminary fear did not materialize).\n\nFOUR GOTCHAS FIXED (all with regression coverage): no-op commit text is on STDOUT not stderr (neutral error must carry both streams); never substring-match lowercase keywords in stderr — a remote URL containing \"TestConflictAbortNoLoss\" made push rejection classify as conflict (check non-ff markers first, match uppercase CONFLICT/could not apply); empty-destination push emits `fatal: bad repository ''`, a distinct NoRemote family; git resolves repo from parent dirs, so NotARepo tests need t.TempDir() outside any repo. Also: missing-path vs bad-remote share one message (bucket NoRemote, irreducible locally); AuthFailed/Network remain pattern-only, untested offline.\n\nRISKS FOR IMPLEMENTATION: stderr classification is locale/version brittle — pin golden fixtures, use status --porcelain=v1 -z and core.quotepath=false; CommitAll uses `add -A` and must be scoped to .issues/ before use in real worktrees; same-clone writers need index-lock serialization (cq5k); rebase rewrites SHAs and conflict resolution policy (continue/skip) is not proven; commit-per-write vs auto-push semantics still to settle (jmsc); linked worktrees are native-only, keep out of the common port. go-git swap is feasible: edge-level constructor change, policy is backend-agnostic, neutral Kind contract reusable — defer until embedding (gmiv) justifies the dep tree.\n\nFull report: .scratch/git-seam-spike/REPORT.md in the worktree. Follow-ons: jmsc (seam design), 4xuo (canonical-store design), cq5k (concurrency), epic 10jl.",
+      "created_at": "2026-12-07T00:06:51.145758727Z"
+    }
+  ]
+}
