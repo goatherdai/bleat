@@ -1,6 +1,9 @@
 package bleat
 
-import "github.com/goatherdai/bleat/internal/store"
+import (
+	"github.com/goatherdai/bleat/internal/git"
+	"github.com/goatherdai/bleat/internal/store"
+)
 
 // The renderers below forward the store's deterministic JSON envelope emitters
 // verbatim, so an embedding consumer emits the EXACT bytes the CLI prints:
@@ -78,6 +81,9 @@ func ForgetResultJSON(deleted bool, key string) string {
 
 // MemoriesArrayJSON renders memories as an array of objects (not a flat map).
 func MemoriesArrayJSON(ms []*Memory) string { return store.MemoriesArrayJSON(ms) }
+
+// SyncJSON renders the git sync envelope.
+func SyncJSON(r SyncResult) string { return git.SyncJSON(r) }
 
 // DoctorJSON renders the doctor envelope.
 func DoctorJSON(rep *DoctorReport) string { return store.DoctorJSON(rep) }

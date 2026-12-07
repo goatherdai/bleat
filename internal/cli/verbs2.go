@@ -115,6 +115,9 @@ func (e *Env) cmdUpdate(f *flags, operands []string) int {
 	} else if err := e.Store.Save(iss); err != nil {
 		return e.fail(err)
 	}
+	if code := e.commitWrite("bleat: update " + id); code != 0 {
+		return code
+	}
 	ix, ok := e.index()
 	if !ok {
 		return 1
@@ -141,6 +144,9 @@ func (e *Env) cmdClose(f *flags, operands []string) int {
 			return e.fail(err)
 		}
 	}
+	if code := e.commitWrite("bleat: close " + strings.Join(ids, ",")); code != 0 {
+		return code
+	}
 	return e.renderStateChange(ids)
 }
 
@@ -157,6 +163,9 @@ func (e *Env) cmdReopen(f *flags, operands []string) int {
 		if err := e.Store.Reopen(iss, time.Now()); err != nil {
 			return e.fail(err)
 		}
+	}
+	if code := e.commitWrite("bleat: reopen " + strings.Join(ids, ",")); code != 0 {
+		return code
 	}
 	return e.renderStateChange(ids)
 }
@@ -217,6 +226,9 @@ func (e *Env) cmdDep(f *flags, operands []string) int {
 			if err := e.Store.Save(iss); err != nil {
 				return e.fail(err)
 			}
+			if code := e.commitWrite("bleat: dep add " + id); code != 0 {
+				return code
+			}
 		}
 		if e.json {
 			e.printJSON(store.DepActionJSON(id, target, typ, action))
@@ -243,6 +255,9 @@ func (e *Env) cmdDep(f *flags, operands []string) int {
 			iss.UpdatedAt = store.NewT(time.Now())
 			if err := e.Store.Save(iss); err != nil {
 				return e.fail(err)
+			}
+			if code := e.commitWrite("bleat: dep remove " + id); code != 0 {
+				return code
 			}
 		}
 		if e.json {
@@ -288,6 +303,9 @@ func (e *Env) cmdComment(f *flags, operands []string) int {
 	iss.UpdatedAt = store.NewT(time.Now())
 	if err := e.Store.Save(iss); err != nil {
 		return e.fail(err)
+	}
+	if code := e.commitWrite("bleat: comment " + iss.ID); code != 0 {
+		return code
 	}
 	if e.json {
 		e.printJSON(store.CommentJSON(iss.ID, c))
@@ -337,6 +355,9 @@ func (e *Env) cmdNote(f *flags, operands []string) int {
 	iss.UpdatedAt = store.NewT(time.Now())
 	if err := e.Store.Save(iss); err != nil {
 		return e.fail(err)
+	}
+	if code := e.commitWrite("bleat: note " + iss.ID); code != 0 {
+		return code
 	}
 	ix, ok := e.index()
 	if !ok {
@@ -401,6 +422,9 @@ func (e *Env) cmdImport(f *flags, operands []string) int {
 	res, err := e.Store.ImportFile(path, os.Stdin)
 	if err != nil {
 		return e.fail(err)
+	}
+	if code := e.commitWrite("bleat: import"); code != 0 {
+		return code
 	}
 	if e.json {
 		e.printJSON(store.ImportJSON(res.Imported, res.Skipped))
