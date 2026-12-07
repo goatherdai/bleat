@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.3.1](https://github.com/goatherdai/bleat/compare/v1.3.0...v1.3.1) (2026-12-07)
+
+
+### Bug Fixes
+
+* **test:** add .exe suffix for the e2e binary on Windows ([b6acd5b](https://github.com/goatherdai/bleat/commit/b6acd5b188f3178eca2c01444d8e03f90ce829ec))
+
+
+### Tests
+
+* e2e coverage for the built bleat binary ([8c32abe](https://github.com/goatherdai/bleat/commit/8c32abe50edce0708ceedab6e590367966c1c573))
+* e2e coverage for the built bleat binary (bleat-z7wl) ([e176c24](https://github.com/goatherdai/bleat/commit/e176c24e7a4c2783a492abb3bbe4f2861fa762e8))
+
 ## [1.3.0](https://github.com/goatherdai/bleat/compare/v1.2.0...v1.3.0) (2026-12-07)
 
 
