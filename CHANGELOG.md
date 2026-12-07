@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.2.0](https://github.com/goatherdai/bleat/compare/v1.1.1...v1.2.0) (2026-12-07)
+
+
+### Features
+
+* git seam — backend-neutral git port + ExecGit adapter ([2449431](https://github.com/goatherdai/bleat/commit/2449431dd8b0acca45ec46c22acf9d04907e1d12))
+
+
+### Bug Fixes
+
+* **ci:** force LF in git-seam integration test repos on Windows ([fd16e5e](https://github.com/goatherdai/bleat/commit/fd16e5e25cd98d4acabeabf6abc64a8848e52a0e))
+
 ## [1.1.1](https://github.com/goatherdai/bleat/compare/v1.1.0...v1.1.1) (2026-12-06)
 
 
