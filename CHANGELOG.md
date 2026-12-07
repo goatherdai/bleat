@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.4.0](https://github.com/goatherdai/bleat/compare/v1.3.1...v1.4.0) (2026-12-07)
+
+
+### Features
+
+* canonical store — design record + P0 (repo_id + registry) ([#23](https://github.com/goatherdai/bleat/issues/23)) ([6d4e335](https://github.com/goatherdai/bleat/commit/6d4e3352d418d24d824c3237ff096a7643ffebc2))
+
 ## [1.3.1](https://github.com/goatherdai/bleat/compare/v1.3.0...v1.3.1) (2026-12-07)
 
 
