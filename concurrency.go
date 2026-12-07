@@ -39,9 +39,5 @@ func (s *Store) claim(i *Issue, actor string, now time.Time) error {
 }
 
 func (s *Store) index() (*Index, error) {
-	all, err := s.loadAll()
-	if err != nil {
-		return nil, err
-	}
-	return NewIndex(all), nil
+	return s.s.Index()
 }

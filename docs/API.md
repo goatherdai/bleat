@@ -40,6 +40,13 @@ Always-present derived fields: `is_blocked` (bool), `blocked_by` ([ids]),
 `dependency_count`, `dependent_count`, `comment_count` (ints), `revision`
 (string: signed FNV-64 of the stored file bytes — a content digest for CAS).
 
+Canonical-store provenance (present ONLY when the store is canonical-managed,
+i.e. a `repo_id` + a central-registry entry resolve a canonical clone — never
+for file-only stores): `location` (`local`|`canonical`|`both`) and `needs_sync`
+(bool). `local` = only in your checkout; `canonical` = only in the canonical
+store (needs pull); `both` = present in both, with `needs_sync` true only when
+they diverge. The canonical copy is authoritative for field values.
+
 `dependencies` has ONE representation everywhere: the stored edge
 `{depends_on_id, type, created_at, created_by}`. Types: blocks, parent,
 related, discovered-from, duplicates (input normalization: relates-to→related,

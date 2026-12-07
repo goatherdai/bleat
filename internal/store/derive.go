@@ -12,6 +12,11 @@ type Index struct {
 	byID       map[string]*Issue
 	depCount   map[string]int
 	dependents map[string][]string
+	// location / needsSync carry canonical-store provenance, populated only
+	// when the index was built from a merged local+canonical read (nil means
+	// file-only, so no provenance is emitted).
+	location  map[string]string // id -> "local" | "canonical" | "both"
+	needsSync map[string]bool   // id -> true when canonical-only or divergent
 }
 
 // NewIndex derives lookup tables from a set of issues.
@@ -38,6 +43,22 @@ func NewIndex(issues []*Issue) *Index {
 func (ix *Index) Get(id string) (*Issue, bool) {
 	i, ok := ix.byID[id]
 	return i, ok
+}
+
+// HasProvenance reports whether this index carries canonical-store provenance
+// (false for file-only stores).
+func (ix *Index) HasProvenance() bool { return ix.location != nil }
+
+// Location returns the provenance tag for id; ok is false in file-only mode.
+func (ix *Index) Location(id string) (string, bool) {
+	v, ok := ix.location[id]
+	return v, ok
+}
+
+// NeedsSync reports whether id needs propagation; ok is false in file-only mode.
+func (ix *Index) NeedsSync(id string) (bool, bool) {
+	v, ok := ix.needsSync[id]
+	return v, ok
 }
 
 // DependencyCount is how many issues this one depends on.

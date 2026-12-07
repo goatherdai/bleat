@@ -290,14 +290,15 @@ func (e *Env) load(id string) (*store.Issue, bool) {
 	return i, true
 }
 
-// index loads the whole database and derives the read-time index.
+// index loads the whole database and derives the read-time index (merging the
+// canonical store when this store is canonical-managed).
 func (e *Env) index() (*store.Index, bool) {
-	issues, err := e.Store.LoadAll()
+	ix, err := e.Store.Index()
 	if err != nil {
 		e.fail(err)
 		return nil, false
 	}
-	return store.NewIndex(issues), true
+	return ix, true
 }
 
 func (e *Env) printJSON(s string) { fmt.Fprintln(e.Stdout, s) }
