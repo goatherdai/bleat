@@ -73,6 +73,16 @@ func issueKV(i *Issue, ix *Index, includeComments bool) []kv {
 	o = addKV(o, "dependent_count", jsonInt(ix.DependentCount(i.ID)), true)
 	o = addKV(o, "comment_count", jsonInt(ix.CommentCount(i.ID)), true)
 	o = addKV(o, "revision", jsonStr(Revision(i)), true)
+	// Canonical-store provenance: present ONLY when the index was merged
+	// (file-only stores keep their existing envelopes unchanged).
+	if ix.HasProvenance() {
+		if loc, ok := ix.Location(i.ID); ok {
+			o = addKV(o, "location", jsonStr(loc), true)
+		}
+		if ns, ok := ix.NeedsSync(i.ID); ok {
+			o = addKV(o, "needs_sync", jsonBool(ns), true)
+		}
+	}
 	sortKV(o)
 	return o
 }

@@ -81,7 +81,9 @@ func (s *Store) Dir() string { return s.s.Dir }
 func NewIndex(issues []*Issue) *Index { return store.NewIndex(issues) }
 
 // Index loads every issue and returns the read-time index used for ready,
-// blocked, list, search and stats derivation.
+// blocked, list, search and stats derivation. A canonical-managed store (with
+// a repo_id + registry entry) merges the canonical clone with provenance
+// (location/needs_sync); file-only stores return a plain index.
 func (s *Store) Index() (*Index, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()

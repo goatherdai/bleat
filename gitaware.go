@@ -15,7 +15,11 @@ var seamGit git.Git = git.ExecGit{}
 // A store outside a git working tree skips the commit: that is file-only mode.
 // Called while the facade lock is held, so a commit cannot race an issue write.
 func (s *Store) commitWrite(message string) error {
-	return Commit(s.Dir(), message)
+	ws, err := s.writeStore()
+	if err != nil {
+		return err
+	}
+	return Commit(ws.Dir, message)
 }
 
 // Commit commits .issues/ once, for both the facade and the CLI (which uses

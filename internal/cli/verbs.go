@@ -21,7 +21,14 @@ func (e *Env) cmdInit(f *flags, operands []string) int {
 		prefix = operands[0]
 	}
 	trackMemories := f.truthy("track-memories") || f.truthy("track_memories")
-	st, err := store.InitWith(dir, prefix, trackMemories)
+
+	var st *bleat.Store
+	var err error
+	if f.truthy("canonical") {
+		st, err = bleat.InitCanonical(dir, prefix, trackMemories)
+	} else {
+		st, err = bleat.InitWith(dir, prefix, trackMemories)
+	}
 	if err != nil {
 		return e.fail(err)
 	}
@@ -30,10 +37,15 @@ func (e *Env) cmdInit(f *flags, operands []string) int {
 		return e.fail(err)
 	}
 	if e.json {
-		e.printJSON(store.InitJSON(st.Dir, cfg.Prefix, cfg.TrackMemories))
+		e.printJSON(store.InitJSON(st.Dir(), cfg.Prefix, cfg.TrackMemories))
 		return 0
 	}
-	fmt.Fprintf(e.Stdout, "Initialized bleat store at %s (prefix: %s)\n", st.Dir, cfg.Prefix)
+	if cfg.RepoID != "" {
+		fmt.Fprintf(e.Stdout, "Initialized canonical bleat store at %s (prefix: %s, repo-id: %s)\n",
+			st.Dir(), cfg.Prefix, cfg.RepoID)
+		return 0
+	}
+	fmt.Fprintf(e.Stdout, "Initialized bleat store at %s (prefix: %s)\n", st.Dir(), cfg.Prefix)
 	return 0
 }
 
@@ -63,7 +75,7 @@ func (e *Env) cmdCreate(f *flags, operands []string) int {
 		if spec.ID == "" || spec.ID == providedID {
 			continue
 		}
-		if !e.Store.Exists(spec.ID) {
+		if !e.exists(spec.ID) {
 			return e.failf("unknown dependency target: %s", spec.ID)
 		}
 		if spec.Reverse {
@@ -80,7 +92,7 @@ func (e *Env) cmdCreate(f *flags, operands []string) int {
 			return e.fail(err)
 		}
 		reserved = true
-	} else if e.Store.Exists(id) {
+	} else if e.exists(id) {
 		return e.failf("issue %s already exists", id)
 	}
 	now := time.Now()
@@ -124,7 +136,7 @@ func (e *Env) cmdCreate(f *flags, operands []string) int {
 	}
 	rollback := func() {
 		if reserved {
-			_ = os.Remove(e.Store.Path(id))
+			_ = os.Remove(e.path(id))
 		}
 	}
 	if err := e.Store.Save(iss); err != nil {

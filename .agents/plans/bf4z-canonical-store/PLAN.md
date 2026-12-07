@@ -1,7 +1,7 @@
 ---
 name: bf4z-canonical-store
 description: Design-first plan for the git-native canonical store: cross-location issue creation without dirtying sessions, facade-first for the embedding follow-on
-status: draft
+status: approved
 ---
 
 # bf4z — Git-native canonical store (cross-location, no session dirtying)
@@ -46,10 +46,18 @@ Cross-location sync rides **git itself** (commit/push/pull), NOT GitHub. GitHub 
 4. Tests: no-dirty multi-worktree, multi-writer concurrency, pointer discovery.
 5. Docs: DESIGN.md canonical-store section + a multi-worktree/multi-location workflow guide.
 
-## Open questions for owner
-- D1 topology: main-integral dedicated worktree (A) vs dedicated tracker branch (B)?
-- D2 pointer: path (v1) vs branch/remote (portable)?
-- D3 propagation: file-only + external git (v1) vs a `bleat sync` verb?
+## Open questions for owner — ALL SETTLED 2026-12-06/07
+
+The forks below are decided; the authoritative record lives in
+`docs/DESIGN.md` → "Canonical store" (decision table D1–D6 + D-read + D-write)
+and the workflow guide `docs/CANONICAL-STORE.md`. Implementation is phased
+P0–P4 in DESIGN.md and tracked by `bleat-xjb4`.
+
+- D1 topology → central registry + central canonical clone keyed on repo-id (portable A).
+- D2 pointer → repo-id UUID in `.issues/config.json` (not path/branch/remote).
+- D3 propagation → git-aware core via the seam + explicit `bleat sync` (IMPLEMENTED).
+- read path → merged local+canonical with provenance (`location`, `needs_sync`).
+- write path → canonical only; local visibility via merged read (no second write target).
 
 ## Follow-on linkage
 - Embedding epic **gmiv** (concurrency cq5k is a prerequisite; facade-first discovery). 

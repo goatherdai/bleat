@@ -40,6 +40,13 @@ Always-present derived fields: `is_blocked` (bool), `blocked_by` ([ids]),
 `dependency_count`, `dependent_count`, `comment_count` (ints), `revision`
 (string: signed FNV-64 of the stored file bytes — a content digest for CAS).
 
+Canonical-store provenance (present ONLY when the store is canonical-managed,
+i.e. a `repo_id` + a central-registry entry resolve a canonical clone — never
+for file-only stores): `location` (`local`|`canonical`|`both`) and `needs_sync`
+(bool). `local` = only in your checkout; `canonical` = only in the canonical
+store (needs pull); `both` = present in both, with `needs_sync` true only when
+they diverge. The canonical copy is authoritative for field values.
+
 `dependencies` has ONE representation everywhere: the stored edge
 `{depends_on_id, type, created_at, created_by}`. Types: blocks, parent,
 related, discovered-from, duplicates (input normalization: relates-to→related,
@@ -62,7 +69,7 @@ none. NO bd no-op globals.
 
 | verb | success output (--json) |
 |---|---|
-| `init --prefix <p> [--track-memories]` | `{"path","prefix","track_memories"}` |
+| `init --prefix <p> [--track-memories] [--canonical]` | `{"path","prefix","track_memories"}`. `--canonical` opts the repo into the canonical store (assigns a `repo_id`, materializes the canonical clone under `~/.bleat/stores/<repo-id>`, registers it in `~/.bleat/config.json`, and commits the config); non-git directories fall back to file-only. |
 | `create <title> [-d --description --design --acceptance -p -t -l --labels --assignee --id --deps --external-ref --estimate]` | issue object |
 | `show <id>...` | array of issue objects (with comments) |
 | `list [--status --priority --type --assignee --label --label-any --title --unassigned --no-assignee --limit --sort --parent]` | array (no default limit) |

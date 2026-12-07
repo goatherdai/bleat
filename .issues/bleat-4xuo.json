@@ -2,12 +2,14 @@
   "id": "bleat-4xuo",
   "title": "Canonical-store design: topology, discovery pointer, propagation, concurrency (bf4z prerequisite)",
   "description": "DESIGN deliverable that BLOCKS bf4z implementation. Plan: .agents/plans/bf4z-canonical-store/PLAN.md. Settle the forks before code, mirroring M7 design-first. Verified mechanics: bleat does NOT shell out to git (atomic os.Rename per file; commit/push/pull external; no sync verb); Discover honors BLEAT_DIR then cwd-walk; Config has only Prefix/TrackMemories (no location pointer); no in-process mutex (MCP layer holds it).\n\nDECISIONS TO SETTLE:\nD1 TOPOLOGY: canonical store = dedicated tracker worktree. (A) main-integral: worktree on main used only for tracker writes, code sessions on feature branches target it (repo-integral; main occupied). (B) dedicated bleat branch (orphan/long-lived) holding .issues, merge to main to publish (issue commits out of code rebases; less repo-integral). Recommend A; OWNER DECISION.\nD2 DISCOVERY POINTER (facade-first): extend Config with a canonical pointer; store.Discover reads + redirects so CLI/MCP/embedded yaah all inherit it. Pointer portability: path (simple, machine-specific, v1) vs branch/remote (portable, materialize-on-demand). BLEAT_DIR stays the explicit override. OWNER DECISION.\nD3 PROPAGATION: (a) stay file-only + document external git workflow (commit/push from canonical, pull elsewhere) — purest git-native, recommend v1; (b) a bleat sync verb orchestrating git (new git-binary dep + failure modes) — ergonomic follow-on; (c) auto-commit per write — not recommended.\nD4 CONCURRENCY: depends on cq5k (in-process mutex for embedded yaah); per-file atomic writes + git index-lock serialization + cross-machine non-ff retry. Sequence cq5k before/with implementation.\nD5 GUARANTEE + TESTS: code worktree status stays clean (writes go to canonical). Tests: create from location B asserts location A clean; propagation via commit/pull; multi-writer concurrency; pointer redirect.\nD6 EMBEDDING FOLLOW-ON (do not forget): MCP discovers from cwd -> must honor the pointer; embedded facade.Discover inherits it; requires cq5k. Design facade-first, NOT CLI-only env hacks. Link epic gmiv.\n\nOUTPUT: docs/DESIGN.md canonical-store section + decision record on D1/D2/D3 + a multi-worktree workflow guide. KEEP SEPARATE from M7 GitHub sync (human interface / generic backend); cross-location is git-native. ACCEPTANCE: design approved by owner; D1/D2/D3 decided; facade-first + embedding follow-on captured; implementation children filed.",
-  "status": "open",
+  "status": "closed",
   "priority": 1,
   "issue_type": "task",
   "created_at": "2026-12-06T23:18:20.778654896Z",
   "created_by": "greg",
-  "updated_at": "2026-12-06T23:37:14.578331559Z",
+  "updated_at": "2026-12-07T02:03:30.803311085Z",
+  "closed_at": "2026-12-07T02:03:30.803311085Z",
+  "close_reason": "Design record delivered: docs/DESIGN.md canonical-store section + decision record (D1-D6, D-read, D-write) + workflow guide docs/CANONICAL-STORE.md; all forks settled; implementation phased P0-P4 in bleat-xjb4.",
   "dependencies": [
     {
       "created_at": "2026-12-06T23:18:20.787937953Z",
@@ -40,6 +42,24 @@
       "author": "greg",
       "text": "OWNER DECISION: os/exec native git NOW, with the git seam ABSTRACTED (a Git interface/port + ExecGit adapter) so an embedded git (go-git) can be swapped later behind the same neutral contract. Facade stays stdlib-only (os/exec is stdlib); a future go-git adapter is isolated in its own module. Scope the interface to the common subset both backends honor; neutral results/errors (no exec/go-git types leak). Foundational epic filed: bleat-10jl (bleat drives git via a swappable seam) — bf4z/cq5k/M7/gmiv related-linked; this canonical-store design builds on it. D3 resolved: git-aware core via the seam.",
       "created_at": "2026-12-06T23:37:14.578331469Z"
+    },
+    {
+      "id": "6ca10c1d-8d3e-41df-9b9a-f1b136c077da",
+      "author": "greg",
+      "text": "OWNER DECISION 2026-12-07 — read path (D-read) + dev-worktree contents: read verbs (list/show/ready/search/stats) MERGE two sources with provenance — the LOCAL dev-checkout .issues/ and the CANONICAL store (via the repo-id pointer). Canonical is write-authoritative (writes go ONLY to canonical), so local is a read-only last-synced snapshot that changes only on pull/sync. Merge rule: canonical wins for field values on conflict; each issue is tagged local-only | canonical-only (needs sync) | both (in sync / divergent). This gives the content-level 'what needs to be synced' view that complements bleat sync --dry-run's ahead/behind. CONSEQUENCE: dev worktrees keep a FULL .issues/ checkout for reading; writes redirect to canonical so the no-dirty guarantee holds (reads never dirty). This resolves both open sub-questions (read path; dev-worktree contents).",
+      "created_at": "2026-12-07T01:57:17.737332316Z"
+    },
+    {
+      "id": "37f88f32-4fbd-44a1-ba60-9eef2bcb796a",
+      "author": "greg",
+      "text": "OWNER DECISION 2026-12-07 — write path (D-write): writes go ONLY to the canonical store (single authoritative source), preserving the no-dirty guarantee. The dev worktree is never written on issue mutations. Local visibility is delivered by the merged read (D-read) rather than a second write target: right after create, the issue appears as canonical-only / needs-sync in the merged list/show view. A later optional follow-on (NOT v1) may add 'refresh local after write' (create + auto-pull, e.g. a --sync flag) so the local .issues/ file is materialized via a committed pull while the worktree stays clean — but that is a view refresh, not a second write target. This completes D1-D6 + D-read + D-write; all 4xuo decisions are now settled.",
+      "created_at": "2026-12-07T02:00:43.093099800Z"
+    },
+    {
+      "id": "7445fc33-5c4a-4ae5-b8ca-4ab4e3c3f611",
+      "author": "greg",
+      "text": "DESIGN DELIVERED: docs/DESIGN.md now carries the canonical-store section (decision record D1-D6 + D-read + D-write + runtime model + envelope note + phased implementation P0-P4); docs/CANONICAL-STORE.md is the multi-worktree workflow guide; .agents/plans/bf4z-canonical-store/PLAN.md is marked approved. bleat-xjb4 description rewritten into the actionable P0-P4 plan with per-phase done-criteria. All open questions settled.",
+      "created_at": "2026-12-07T02:03:30.771673711Z"
     }
   ]
 }
