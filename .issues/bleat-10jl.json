@@ -7,13 +7,25 @@
   "issue_type": "epic",
   "created_at": "2026-12-06T23:37:14.545463565Z",
   "created_by": "greg",
-  "updated_at": "2026-12-07T00:46:35.910788141Z",
+  "updated_at": "2026-12-07T01:13:28.006788870Z",
   "comments": [
     {
       "id": "66f5876a-b9c7-49d9-b71d-6e5e4219f1e9",
       "author": "greg",
       "text": "ALL FIVE OWNER DECISIONS SETTLED 2026-12-07 (recorded in docs/GIT-SEAM.md; its Open decisions section is now empty):\n1) Commit-per-mutation, stage ONLY .issues/ via the new CommitPaths port method (CommitAll/add -A stays for full-repo ops); batching deferred — applied in bleat-eo02.\n2) bleat-cq5k concurrency contract FIRST, before bleat-npuk and bleat-xjb4.\n3) Propagation via a NEW `bleat sync [--push|--pull|--all] [--remote] [--dry-run]` verb with a JSON envelope and neutral error kinds; explicit direction, no implicit push+pull default; existing verb envelopes unchanged — to implement in bleat-npuk.\n4) AuthFailed/Network kinds remain provisional with pinned golden stderr fixtures in unit tests; live-remote validation deferred to bleat-bkc7 before they become actionable CLI errors.\n5) Author from git config at the edge via LoadAuthor(dir), passed per-call via -c; ErrNoIdentity when unset — applied in bleat-eo02.\n\nSeam package now done (bleat-du69 + bleat-eo02). Per decision 2, next work is bleat-cq5k; then bleat-npuk, then bleat-xjb4. No commits or PR yet.",
       "created_at": "2026-12-07T00:46:35.910787941Z"
+    },
+    {
+      "id": "9e4dc32d-0a3c-4de1-b0cc-745745151710",
+      "author": "greg",
+      "text": "bleat-cq5k is complete (facade RWMutex contract + race tests). Per owner decision 2, the next work item is bleat-npuk (commit-on-write + explicit bleat sync); canonical-store wiring bleat-xjb4 follows.",
+      "created_at": "2026-12-07T01:02:47.287415857Z"
+    },
+    {
+      "id": "989f46f6-f5d5-4a5d-92a0-1aa868446b63",
+      "author": "greg",
+      "text": "bleat-npuk complete: facade+CLI commit-on-write and the explicit bleat sync verb. Remaining implementation child: bleat-xjb4 (canonical-store wiring, blocked by npuk + cq5k which are now done).",
+      "created_at": "2026-12-07T01:13:28.006788600Z"
     }
   ]
 }
