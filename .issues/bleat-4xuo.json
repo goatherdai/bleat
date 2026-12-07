@@ -7,7 +7,7 @@
   "issue_type": "task",
   "created_at": "2026-12-06T23:18:20.778654896Z",
   "created_by": "greg",
-  "updated_at": "2026-12-07T01:57:17.737334586Z",
+  "updated_at": "2026-12-07T02:00:43.093099920Z",
   "dependencies": [
     {
       "created_at": "2026-12-06T23:18:20.787937953Z",
@@ -46,6 +46,12 @@
       "author": "greg",
       "text": "OWNER DECISION 2026-12-07 — read path (D-read) + dev-worktree contents: read verbs (list/show/ready/search/stats) MERGE two sources with provenance — the LOCAL dev-checkout .issues/ and the CANONICAL store (via the repo-id pointer). Canonical is write-authoritative (writes go ONLY to canonical), so local is a read-only last-synced snapshot that changes only on pull/sync. Merge rule: canonical wins for field values on conflict; each issue is tagged local-only | canonical-only (needs sync) | both (in sync / divergent). This gives the content-level 'what needs to be synced' view that complements bleat sync --dry-run's ahead/behind. CONSEQUENCE: dev worktrees keep a FULL .issues/ checkout for reading; writes redirect to canonical so the no-dirty guarantee holds (reads never dirty). This resolves both open sub-questions (read path; dev-worktree contents).",
       "created_at": "2026-12-07T01:57:17.737332316Z"
+    },
+    {
+      "id": "37f88f32-4fbd-44a1-ba60-9eef2bcb796a",
+      "author": "greg",
+      "text": "OWNER DECISION 2026-12-07 — write path (D-write): writes go ONLY to the canonical store (single authoritative source), preserving the no-dirty guarantee. The dev worktree is never written on issue mutations. Local visibility is delivered by the merged read (D-read) rather than a second write target: right after create, the issue appears as canonical-only / needs-sync in the merged list/show view. A later optional follow-on (NOT v1) may add 'refresh local after write' (create + auto-pull, e.g. a --sync flag) so the local .issues/ file is materialized via a committed pull while the worktree stays clean — but that is a view refresh, not a second write target. This completes D1-D6 + D-read + D-write; all 4xuo decisions are now settled.",
+      "created_at": "2026-12-07T02:00:43.093099800Z"
     }
   ]
 }
