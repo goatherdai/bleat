@@ -186,6 +186,13 @@ reporting stays in `internal/cli` (ldflags/build-info resolution); the CLI
 passes the effective version INTO the MCP server, which never imports cli
 (that would be a cycle).
 
+The next layering step is the **git-native core** (`bleat-10jl`): a swappable
+git seam (`Git` port + `os/exec` adapter) above the git-free store, so bleat
+drives clone/commit/sync itself while the facade stays stdlib-only. The
+interface contract and semantics decisions are recorded in
+[docs/GIT-SEAM.md](GIT-SEAM.md), informed by the `bleat-22n5` spike
+(no-dirty canonical writes, non-fast-forward retry, lossless conflict abort).
+
 ## Native MCP server (M6)
 
 `bleat mcp` serves the tracker over stdio from the SAME binary, replacing
