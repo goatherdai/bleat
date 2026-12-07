@@ -9,6 +9,14 @@
   "assignee": "greg",
   "created_at": "2026-12-07T01:31:53.321364405Z",
   "created_by": "greg",
-  "updated_at": "2026-12-07T01:32:05.654319288Z",
-  "started_at": "2026-12-07T01:32:05.654319288Z"
+  "updated_at": "2026-12-07T01:33:36.287433914Z",
+  "started_at": "2026-12-07T01:32:05.654319288Z",
+  "comments": [
+    {
+      "id": "a2edf678-d0bf-4b8c-ab81-5aa4a8041f61",
+      "author": "greg",
+      "text": "E2E TEST DELIVERED: cmd/bleat/e2e_test.go builds the real binary (go build github.com/goatherdai/bleat/cmd/bleat, chmod 0755) and drives it through a temp git repo + bare remote under t.TempDir(): init, create --json (asserts one \"bleat: create <id>\" commit and a CLEAN worktree), sync --push --json (pushed:true, direction/remote), sync --push --dry-run --json (dry_run:true and origin/main unchanged), fresh clone -b main sees .issues/<id>.json, sync with no direction exits 2, and bleat mcp initialize handshake over stdio (serverInfo present). Skips cleanly when git is missing; no source-tree artifacts. go test ./... and go test -race ./cmd/bleat/... green; go vet clean. Note: building \".\" inside cmd/bleat with an external main_test package produced an archive (exec format error); building the explicit package path fixes it.",
+      "created_at": "2026-12-07T01:33:36.287433704Z"
+    }
+  ]
 }
