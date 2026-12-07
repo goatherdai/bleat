@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.1](https://github.com/goatherdai/bleat/compare/v1.1.0...v1.1.1) (2026-12-06)
+
+
+### Bug Fixes
+
+* version build-metadata fallback + CLI↔facade verb-policy dedup (bleat-9gcw, bleat-772t) ([6f815e2](https://github.com/goatherdai/bleat/commit/6f815e278beb36ce278811f9a5209477e7a8a174))
+
 ## [1.1.0](https://github.com/goatherdai/bleat/compare/v1.0.0...v1.1.0) (2026-12-06)
 
 
