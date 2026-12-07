@@ -62,8 +62,9 @@ func (s *Store) setupCanonical(dir string) error {
 }
 
 // materializeClone creates the canonical clone at cloneRoot if it does not
-// exist (cloning origin when possible, else a fresh git init), and ensures the
-// canonical .issues/ directory exists so writes can land there.
+// exist (cloning origin when possible, else a fresh git init), ensures the
+// canonical .issues/ directory exists, and copies the dev repo's git identity
+// into it so commit-on-write there has an author.
 func materializeClone(repo, cloneRoot string) error {
 	if _, err := os.Stat(cloneRoot); os.IsNotExist(err) {
 		g := git.ExecGit{}
@@ -73,5 +74,26 @@ func materializeClone(repo, cloneRoot string) error {
 			}
 		}
 	}
-	return os.MkdirAll(filepath.Join(cloneRoot, store.DirName), 0o755)
+	if err := os.MkdirAll(filepath.Join(cloneRoot, store.DirName), 0o755); err != nil {
+		return err
+	}
+	return inheritIdentity(repo, cloneRoot)
+}
+
+// inheritIdentity copies user.name/user.email from the dev repo to the
+// canonical clone, so commits there carry the same author identity.
+func inheritIdentity(from, to string) error {
+	for _, key := range []string{"user.name", "user.email"} {
+		v, err := git.ConfigGet(from, key)
+		if err != nil {
+			return err
+		}
+		if v == "" {
+			continue
+		}
+		if err := git.ConfigSetLocal(to, key, v); err != nil {
+			return err
+		}
+	}
+	return nil
 }
