@@ -19,6 +19,13 @@ func requireGit(t *testing.T) {
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git binary not available:", err)
 	}
+	// Test repos are fresh and do not inherit the repo's .gitattributes.
+	// Windows defaults to core.autocrlf=true, which rewrites the LF issue
+	// files to CRLF on checkout and breaks byte-exact assertions. Force LF
+	// for every git command in this test (adapter AND rawGit helpers).
+	t.Setenv("GIT_CONFIG_COUNT", "1")
+	t.Setenv("GIT_CONFIG_KEY_0", "core.autocrlf")
+	t.Setenv("GIT_CONFIG_VALUE_0", "false")
 }
 
 func rawGit(t *testing.T, dir string, args ...string) string {
