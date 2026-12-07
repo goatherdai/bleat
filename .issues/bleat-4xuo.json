@@ -7,7 +7,7 @@
   "issue_type": "task",
   "created_at": "2026-12-06T23:18:20.778654896Z",
   "created_by": "greg",
-  "updated_at": "2026-12-06T23:37:14.578331559Z",
+  "updated_at": "2026-12-07T01:57:17.737334586Z",
   "dependencies": [
     {
       "created_at": "2026-12-06T23:18:20.787937953Z",
@@ -40,6 +40,12 @@
       "author": "greg",
       "text": "OWNER DECISION: os/exec native git NOW, with the git seam ABSTRACTED (a Git interface/port + ExecGit adapter) so an embedded git (go-git) can be swapped later behind the same neutral contract. Facade stays stdlib-only (os/exec is stdlib); a future go-git adapter is isolated in its own module. Scope the interface to the common subset both backends honor; neutral results/errors (no exec/go-git types leak). Foundational epic filed: bleat-10jl (bleat drives git via a swappable seam) — bf4z/cq5k/M7/gmiv related-linked; this canonical-store design builds on it. D3 resolved: git-aware core via the seam.",
       "created_at": "2026-12-06T23:37:14.578331469Z"
+    },
+    {
+      "id": "6ca10c1d-8d3e-41df-9b9a-f1b136c077da",
+      "author": "greg",
+      "text": "OWNER DECISION 2026-12-07 — read path (D-read) + dev-worktree contents: read verbs (list/show/ready/search/stats) MERGE two sources with provenance — the LOCAL dev-checkout .issues/ and the CANONICAL store (via the repo-id pointer). Canonical is write-authoritative (writes go ONLY to canonical), so local is a read-only last-synced snapshot that changes only on pull/sync. Merge rule: canonical wins for field values on conflict; each issue is tagged local-only | canonical-only (needs sync) | both (in sync / divergent). This gives the content-level 'what needs to be synced' view that complements bleat sync --dry-run's ahead/behind. CONSEQUENCE: dev worktrees keep a FULL .issues/ checkout for reading; writes redirect to canonical so the no-dirty guarantee holds (reads never dirty). This resolves both open sub-questions (read path; dev-worktree contents).",
+      "created_at": "2026-12-07T01:57:17.737332316Z"
     }
   ]
 }
