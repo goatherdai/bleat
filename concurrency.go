@@ -1,6 +1,10 @@
 package bleat
 
-import "time"
+import (
+	"time"
+
+	"github.com/goatherdai/bleat/internal/store"
+)
 
 // Concurrency contract (bleat-cq5k):
 //
@@ -22,11 +26,34 @@ import "time"
 // composition would self-deadlock (sync.RWMutex is not reentrant).
 func (s *Store) config() (Config, error) { return s.s.Config() }
 
-func (s *Store) exists(id string) bool { return s.s.Exists(id) }
+// writeStore resolves where writes go: the canonical store when managed, else
+// the local store. Reads stay local (Index merges); writes redirect here so a
+// canonical-managed store never dirties its checkout.
+func (s *Store) writeStore() (*store.Store, error) { return s.s.WriteStore() }
 
-func (s *Store) path(id string) string { return s.s.Path(id) }
+func (s *Store) exists(id string) bool {
+	ws, err := s.writeStore()
+	if err != nil {
+		return false
+	}
+	return ws.Exists(id)
+}
 
-func (s *Store) load(id string) (*Issue, error) { return s.s.Load(id) }
+func (s *Store) path(id string) string {
+	ws, err := s.writeStore()
+	if err != nil {
+		return s.s.Path(id)
+	}
+	return ws.Path(id)
+}
+
+func (s *Store) load(id string) (*Issue, error) {
+	ws, err := s.writeStore()
+	if err != nil {
+		return nil, err
+	}
+	return ws.Load(id)
+}
 
 func (s *Store) loadAll() ([]*Issue, error) { return s.s.LoadAll() }
 

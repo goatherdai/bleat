@@ -62,16 +62,16 @@ func (s *Store) setupCanonical(dir string) error {
 }
 
 // materializeClone creates the canonical clone at cloneRoot if it does not
-// exist, cloning origin when possible and falling back to a fresh git init.
+// exist (cloning origin when possible, else a fresh git init), and ensures the
+// canonical .issues/ directory exists so writes can land there.
 func materializeClone(repo, cloneRoot string) error {
-	if _, err := os.Stat(cloneRoot); err == nil {
-		return nil // already materialized
-	}
-	g := git.ExecGit{}
-	if url := git.RemoteURL(repo, "origin"); url != "" {
-		if g.Clone(url, cloneRoot) == nil {
-			return nil
+	if _, err := os.Stat(cloneRoot); os.IsNotExist(err) {
+		g := git.ExecGit{}
+		if url := git.RemoteURL(repo, "origin"); url == "" || g.Clone(url, cloneRoot) != nil {
+			if err := g.Init(cloneRoot, false, "main"); err != nil {
+				return err
+			}
 		}
 	}
-	return g.Init(cloneRoot, false, "main")
+	return os.MkdirAll(filepath.Join(cloneRoot, store.DirName), 0o755)
 }

@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/goatherdai/bleat/internal/git"
 	"github.com/goatherdai/bleat/internal/store"
@@ -35,6 +36,54 @@ func gitOut(t *testing.T, dir string, args ...string) string {
 		t.Fatalf("git %v: %v %s", args, err, out)
 	}
 	return string(out)
+}
+
+func TestCanonicalWriteRedirectNoDirty(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("BLEAT_HOME", home)
+	repo := gitRepo(t)
+	dir := filepath.Join(repo, ".issues")
+	s, err := InitCanonical(dir, "bt", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	iss, err := s.Create(CreateSpec{Title: "cross-location issue"}, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg, _ := s.Config()
+	cloneRoot := filepath.Join(home, ".bleat", "stores", cfg.RepoID)
+
+	// The dev worktree stays CLEAN: the write went to canonical, not repo/.issues.
+	if st := gitOut(t, repo, "status", "--porcelain"); st != "" {
+		t.Fatalf("dev worktree dirty: %q", st)
+	}
+	// The canonical clone holds the issue and a commit.
+	if _, err := os.Stat(filepath.Join(cloneRoot, ".issues", iss.ID+".json")); err != nil {
+		t.Fatalf("canonical clone missing issue: %v", err)
+	}
+	if log := gitOut(t, cloneRoot, "log", "--oneline"); !strings.Contains(log, "bleat: create "+iss.ID) {
+		t.Fatalf("canonical clone lacks create commit:\n%s", log)
+	}
+
+	// A second clone of the canonical clone sees the issue (it rides git).
+	second := filepath.Join(t.TempDir(), "second")
+	if out, err := exec.Command("git", "clone", "-q", cloneRoot, second).CombinedOutput(); err != nil {
+		t.Fatalf("clone: %v %s", err, out)
+	}
+	if _, err := os.Stat(filepath.Join(second, ".issues", iss.ID+".json")); err != nil {
+		t.Fatalf("second clone missing issue: %v", err)
+	}
+
+	// The merged read shows it as canonical (needs sync from local's perspective).
+	ix, err := s.Index()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if loc, _ := ix.Location(iss.ID); loc != store.LocCanonical {
+		t.Fatalf("location = %q, want canonical", loc)
+	}
 }
 
 func TestInitCanonical(t *testing.T) {

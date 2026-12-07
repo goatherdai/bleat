@@ -85,7 +85,9 @@ func TestIndexMissingCanonicalDirIsEmpty(t *testing.T) {
 	if err := reg.Save(); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Save(issueVal("a", "local only", StatusOpen)); err != nil {
+	// Write a LOCAL issue directly (Save redirects to canonical in P3); this
+	// simulates a local-only issue while the canonical dir is still absent.
+	if err := writeFileAtomic(s.Path("a"), StoredBytes(issueVal("a", "local only", StatusOpen))); err != nil {
 		t.Fatal(err)
 	}
 	ix, err := s.Index()

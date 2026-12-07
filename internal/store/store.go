@@ -293,12 +293,18 @@ func (s *Store) Load(id string) (*Issue, error) {
 }
 
 // Save writes one issue atomically (temp file + fsync + rename + dir fsync).
+// A canonical-managed store writes to the canonical store, never its local
+// checkout (the no-dirty guarantee).
 func (s *Store) Save(i *Issue) error {
-	i.Normalize()
-	if err := writeFileAtomic(s.Path(i.ID), StoredBytes(i)); err != nil {
+	ws, err := s.WriteStore()
+	if err != nil {
 		return err
 	}
-	s.Writes++
+	i.Normalize()
+	if err := writeFileAtomic(ws.Path(i.ID), StoredBytes(i)); err != nil {
+		return err
+	}
+	ws.Writes++
 	return nil
 }
 
@@ -333,9 +339,13 @@ func (s *Store) LoadAll() ([]*Issue, error) {
 // O_CREATE|O_EXCL so two concurrent creates cannot pick the same id, and
 // retrying on collision.
 func (s *Store) NewID(prefix string) (string, error) {
+	ws, err := s.WriteStore()
+	if err != nil {
+		return "", err
+	}
 	for attempt := 0; attempt < 100; attempt++ {
 		id := prefix + "-" + s.nextSuffix(4)
-		path := s.Path(id)
+		path := ws.Path(id)
 		f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
 		if err != nil {
 			if errors.Is(err, os.ErrExist) {

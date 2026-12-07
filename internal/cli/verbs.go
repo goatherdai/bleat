@@ -63,7 +63,7 @@ func (e *Env) cmdCreate(f *flags, operands []string) int {
 		if spec.ID == "" || spec.ID == providedID {
 			continue
 		}
-		if !e.Store.Exists(spec.ID) {
+		if !e.exists(spec.ID) {
 			return e.failf("unknown dependency target: %s", spec.ID)
 		}
 		if spec.Reverse {
@@ -80,7 +80,7 @@ func (e *Env) cmdCreate(f *flags, operands []string) int {
 			return e.fail(err)
 		}
 		reserved = true
-	} else if e.Store.Exists(id) {
+	} else if e.exists(id) {
 		return e.failf("issue %s already exists", id)
 	}
 	now := time.Now()
@@ -124,7 +124,7 @@ func (e *Env) cmdCreate(f *flags, operands []string) int {
 	}
 	rollback := func() {
 		if reserved {
-			_ = os.Remove(e.Store.Path(id))
+			_ = os.Remove(e.path(id))
 		}
 	}
 	if err := e.Store.Save(iss); err != nil {

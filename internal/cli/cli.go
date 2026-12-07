@@ -280,14 +280,39 @@ func (e *Env) usagef(format string, a ...any) int {
 	return 2
 }
 
-// load fetches one issue or reports the not-found error.
+// load fetches one issue or reports the not-found error. It reads from the
+// write target (canonical when managed) so write compositions see authoritative
+// content.
 func (e *Env) load(id string) (*store.Issue, bool) {
-	i, err := e.Store.Load(id)
+	ws, err := e.Store.WriteStore()
+	if err != nil {
+		e.fail(err)
+		return nil, false
+	}
+	i, err := ws.Load(id)
 	if err != nil {
 		e.fail(err)
 		return nil, false
 	}
 	return i, true
+}
+
+// exists reports whether id has a file in the write target.
+func (e *Env) exists(id string) bool {
+	ws, err := e.Store.WriteStore()
+	if err != nil {
+		return false
+	}
+	return ws.Exists(id)
+}
+
+// path returns the file that holds id in the write target (used by rollback).
+func (e *Env) path(id string) string {
+	ws, err := e.Store.WriteStore()
+	if err != nil {
+		return e.Store.Path(id)
+	}
+	return ws.Path(id)
 }
 
 // index loads the whole database and derives the read-time index (merging the

@@ -211,7 +211,7 @@ func (e *Env) cmdDep(f *flags, operands []string) int {
 		}
 		typ = store.NormalizeDepType(typ)
 		target := operands[2]
-		if !e.Store.Exists(target) {
+		if !e.exists(target) {
 			return e.failf("unknown dependency target: %s", target)
 		}
 		action := "unchanged"

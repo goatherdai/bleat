@@ -24,6 +24,21 @@ func (s *Store) EnsureRepoID() (string, error) {
 	return cfg.RepoID, nil
 }
 
+// WriteStore returns the store writes should target: the canonical store when
+// this store is canonical-managed, else s itself. Reads stay local (Index
+// merges); writes go here so a canonical-managed store never dirties its local
+// checkout.
+func (s *Store) WriteStore() (*Store, error) {
+	canon, managed, err := s.Canonical()
+	if err != nil {
+		return nil, err
+	}
+	if !managed {
+		return s, nil
+	}
+	return canon, nil
+}
+
 // Canonical resolves the canonical store for s: if s carries a repo_id and the
 // central registry has an entry for it, it returns the canonical store (rooted
 // at <entry.Path>/.issues) and true. File-only stores (no repo_id) or an
