@@ -3,6 +3,7 @@ package bleat
 import (
 	"time"
 
+	"github.com/goatherdai/bleat/internal/git"
 	"github.com/goatherdai/bleat/internal/store"
 )
 
@@ -34,6 +35,7 @@ type (
 	ImportPlan   = store.ImportPlan
 	ImportCensus = store.ImportCensus
 	SyncState    = store.SyncState
+	SyncResult   = git.SyncResult
 )
 
 // Issue statuses. "blocked" is derived at read time and never stored.

@@ -3,12 +3,14 @@
   "title": "Commit-on-write + explicit bleat sync (git-aware CLI/facade wiring)",
   "description": "Wire the git seam into the write path and CLI after the foundational seam (bleat-du69) lands and the owner settles docs/GIT-SEAM.md open decisions 1-3: commit granularity (recommend commit-per-mutation, staging scoped to .issues/ instead of add -A), explicit `bleat sync` verb shape + envelope (commit locally on write, push/pull via explicit sync, auto-push later), and conflict/failure handling surfaced through CLI and facade. Must not change existing verb envelopes (docs/API.md) and must keep the facade stdlib-only. Include fake-Git unit tests at the orchestration layer and a real-git integration test for the end-to-end write->commit->sync path.",
   "acceptance_criteria": "bleat sync (or chosen shape) has a documented envelope matching docs/API.md conventions; issue writes commit only .issues/ changes; conflict surfaces as a neutral Kind with lossless abort; existing verb output bytes unchanged; facade still imports no third-party packages.",
-  "status": "open",
+  "status": "closed",
   "priority": 2,
   "issue_type": "task",
   "created_at": "2026-12-07T00:25:58.083451435Z",
   "created_by": "greg",
-  "updated_at": "2026-12-07T00:26:21.239138061Z",
+  "updated_at": "2026-12-07T01:13:27.995174433Z",
+  "closed_at": "2026-12-07T01:13:27.995174433Z",
+  "close_reason": "Commit-on-write via git.CommitPaths (one commit per mutation, .issues-only) wired into facade and CLI; new explicit bleat sync verb with pinned JSON envelope, dry-run and non-ff retry; race tests and CLI smoke green. Follow-on: bleat-xjb4 canonical-store wiring.",
   "dependencies": [
     {
       "created_at": "2026-12-07T00:26:21.211961209Z",
@@ -21,6 +23,14 @@
       "created_by": "greg",
       "depends_on_id": "bleat-jmsc",
       "type": "related"
+    }
+  ],
+  "comments": [
+    {
+      "id": "4ccd9623-9929-4ce4-b339-4fbde08b73e5",
+      "author": "greg",
+      "text": "COMMIT-ON-WRITE + SYNC DELIVERED (owner decisions 1, 3, 5). New gitaware.go: package-level `bleat.Commit(dir, message)` commits .issues/ once per user mutation via git.CommitPaths staged to \".\" from the .issues cwd (exactly .issues/ from repo root); facade writes call it under the facade lock, and CLI mutation verbs call it through internal/cli/commit.go (the CLI composes over internal/store directly). A store outside a git worktree stays file-only (no commit); git config identity via LoadAuthor surfaces ErrNoIdentity when unset.\n\nNEW VERB `bleat sync --push|--pull|--all [--remote=<name>] [--dry-run]`: explicit direction only (none/multiple/extra operand → exit 2); default remote origin; JSON envelope {\"after\",\"before\",\"branch\",\"direction\",\"dry_run\",\"pulled\",\"pushed\",\"remote\"} alphabetical, real booleans; CLI-only (no MCP tool). Dry-run uses last-known tracking refs and writes nothing; real sync pulls first for --all, then pushes with the port's PushWithRetry (non-ff retry). Whole operation serialized with issue writes via the facade lock.\n\nFILES: internal/git/repo.go (IsRepo), internal/git/sync.go (Sync + SyncResult/SyncJSON), gitaware.go, types.go/render.go aliases, CLI flags/dispatch/sync.go/commit.go + commit calls in create/update/close/reopen/dep/comment/note/import, docs/API.md verb row + commit-on-write note, docs/DESIGN.md pointer, sync_test.go + internal/cli/sync_test.go.\n\nVALIDATION: go test -race -count=1 ./... green; go vet clean; CLI smoke in a real temp git repo: create → one \"bleat: create <id>\" commit and clean worktree, sync --push --json returns pushed=true, sync --push --dry-run --json writes nothing, sync with no direction exits 2. Only .issues/ is staged; no existing verb envelope changed; MCP tool list unchanged.",
+      "created_at": "2026-12-07T01:13:27.987947370Z"
     }
   ]
 }

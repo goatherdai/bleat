@@ -147,6 +147,9 @@ func (e *Env) cmdCreate(f *flags, operands []string) int {
 			}
 		}
 	}
+	if code := e.commitWrite("bleat: create " + id); code != 0 {
+		return code
+	}
 	if e.json {
 		ix, ok := e.index()
 		if !ok {

@@ -19,7 +19,9 @@ type DepResult struct {
 // target: %s"), then add the edge once — a duplicate is "unchanged" and writes
 // nothing. Only an achieved add bumps UpdatedAt and saves.
 func (s *Store) AddDep(id, target, typ, actor string, now time.Time) (DepResult, error) {
-	iss, err := s.Load(id)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	iss, err := s.load(id)
 	if err != nil {
 		return DepResult{}, err
 	}
@@ -27,7 +29,7 @@ func (s *Store) AddDep(id, target, typ, actor string, now time.Time) (DepResult,
 		typ = DepBlocks
 	}
 	typ = NormalizeDepType(typ)
-	if !s.Exists(target) {
+	if !s.exists(target) {
 		return DepResult{}, fmt.Errorf("unknown dependency target: %s", target)
 	}
 	action := "unchanged"
@@ -37,7 +39,12 @@ func (s *Store) AddDep(id, target, typ, actor string, now time.Time) (DepResult,
 	}) {
 		action = "added"
 		iss.UpdatedAt = NewT(now)
-		if err := s.Save(iss); err != nil {
+		if err := s.save(iss); err != nil {
+			return DepResult{}, err
+		}
+	}
+	if action == "added" {
+		if err := s.commitWrite("bleat: dep add " + id); err != nil {
 			return DepResult{}, err
 		}
 	}
@@ -50,7 +57,9 @@ func (s *Store) AddDep(id, target, typ, actor string, now time.Time) (DepResult,
 // Type is the normalized input (empty normalizes to blocks), exactly as the
 // CLI renders it.
 func (s *Store) RemoveDep(id, target, typ string, now time.Time) (DepResult, error) {
-	iss, err := s.Load(id)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	iss, err := s.load(id)
 	if err != nil {
 		return DepResult{}, err
 	}
@@ -63,7 +72,12 @@ func (s *Store) RemoveDep(id, target, typ string, now time.Time) (DepResult, err
 	if iss.RemoveDependency(target, rmType) {
 		action = "removed"
 		iss.UpdatedAt = NewT(now)
-		if err := s.Save(iss); err != nil {
+		if err := s.save(iss); err != nil {
+			return DepResult{}, err
+		}
+	}
+	if action == "removed" {
+		if err := s.commitWrite("bleat: dep remove " + id); err != nil {
 			return DepResult{}, err
 		}
 	}

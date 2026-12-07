@@ -2,12 +2,16 @@
   "id": "bleat-cq5k",
   "title": "Facade/Store concurrency contract for in-process embedding",
   "description": "There is NO mutex/synchronization anywhere in package bleat or internal/store (grep-verified). The MCP server holds the serializing mutex in ITS layer, so the facade/store is not safe for concurrent use and the contract is undocumented. For yaah in-process embedding with concurrent agents/goroutines this is the one blocking gap. DECIDE: (a) document Store as not-safe-for-concurrent-use, caller serializes (yaah wraps it); or (b) make Store safe — an internal sync.Mutex guarding reads/writes (or a synchronized facade variant), batteries-included. Recommend (b) for the embedding goal. Cover write/write races on one issue file, read-during-write, Index snapshot consistency, and the git non-fast-forward retry path. ACCEPTANCE: a documented concurrency contract + tests proving concurrent Create/Update/Close on one Store are safe (or a clear caller-serializes contract + example).",
-  "status": "open",
+  "status": "closed",
   "priority": 1,
   "issue_type": "task",
+  "assignee": "greg",
   "created_at": "2026-12-06T23:12:35.801960229Z",
   "created_by": "greg",
-  "updated_at": "2026-12-06T23:37:14.560965174Z",
+  "updated_at": "2026-12-07T01:02:47.272402299Z",
+  "started_at": "2026-12-07T00:58:21.188960998Z",
+  "closed_at": "2026-12-07T01:02:47.272402299Z",
+  "close_reason": "Facade Store concurrency contract delivered: RWMutex serializes whole operations and Index snapshots; internal/store stays the unsynchronized primitive. go test -race ./... green; contract documented in docs/DESIGN.md. Unblocks bleat-npuk per owner decision 2.",
   "dependencies": [
     {
       "created_at": "2026-12-06T23:12:35.844088141Z",
@@ -20,6 +24,14 @@
       "created_by": "greg",
       "depends_on_id": "bleat-10jl",
       "type": "related"
+    }
+  ],
+  "comments": [
+    {
+      "id": "8cdabdeb-b407-4c23-91e0-9116ec02c49f",
+      "author": "greg",
+      "text": "CONCURRENCY CONTRACT DELIVERED (option b, batteries-included). Facade `bleat.Store` is now safe for concurrent use: a sync.RWMutex in bleat.go serializes WHOLE operations, not just individual file writes. Multi-step compositions (Create/Update/AddDep/RemoveDep/AddComment/AddNote/Where) are atomic w.r.t. other facade operations; Index/Ready/Blocked/List/Search/Stats derive from one consistent .issues/ snapshot. To avoid self-deadlock (sync.RWMutex is not reentrant), compositions call unlocked helpers in new concurrency.go (config/exists/load/loadAll/save/newID/claim/index/path). internal/store remains the UNSYNCHRONIZED file primitive (atomic rename only), used single-threaded by the CLI; embedders must use the facade. Future git-aware ops must run under the same lock or be externally serialized.\n\nTESTS: new concurrency_test.go — 20 concurrent Create/Update/Close (unique ids, no lost writes), 20 concurrent AddComment on one issue (all comments survive), and a writer racing 4 Index/Stats readers checking snapshot invariants. `go test -race -count=1 ./...` green; go vet clean; facade still stdlib-only (sync added); no verb-envelope changes; docs/DESIGN.md carries the contract.",
+      "created_at": "2026-12-07T01:02:47.264745915Z"
     }
   ]
 }

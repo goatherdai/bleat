@@ -192,6 +192,22 @@ drives clone/commit/sync itself while the facade stays stdlib-only. The
 interface contract and semantics decisions are recorded in
 [docs/GIT-SEAM.md](GIT-SEAM.md), informed by the `bleat-22n5` spike
 (no-dirty canonical writes, non-fast-forward retry, lossless conflict abort).
+The git-aware write path is now wired: facade issue mutations commit `.issues/`
+once per mutation via `CommitPaths`; `bleat sync` pushes/pulls explicitly with
+a pinned envelope (docs/API.md). `internal/store` remains the git-free file
+primitive; the facade runs all git-aware operations under its concurrency lock.
+
+**Concurrency contract (`bleat-cq5k`).** The facade `Store` is SAFE FOR
+CONCURRENT USE: one `sync.RWMutex` serializes WHOLE operations, so multi-step
+compositions (`Create`/`Update`/`AddDep`: load → mutate → save, plus reverse
+edges) are atomic and `Index`/`Ready`/`List`/`Stats` derive from a consistent
+`.issues/` snapshot. `internal/store` stays the UNSYNCHRONIZED primitive —
+atomic per-file writes (`os.Rename`) only — and is used directly only by the
+single-threaded CLI; embedders must go through the facade. Future git-aware
+operations must run under the same facade lock (or be externally serialized)
+so a commit cannot race an issue write. `concurrency_test.go` proves
+concurrent create/update/close, no lost comments on one issue, and snapshot
+consistency under `go test -race`.
 
 ## Native MCP server (M6)
 

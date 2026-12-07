@@ -90,6 +90,7 @@ none. NO bd no-op globals.
 | `export [file]` | bleat JSONL to the positional path (or `--output`, else stdout): stored fields + preserved unknowns only, no derived |
 | `github push [--dry-run] [--repo owner/name]` | one-way mirror of every issue to GitHub. `--repo` overrides the default parsed from `git remote get-url origin`; auth is `GITHUB_TOKEN`/`GH_TOKEN` (absent → exit 1). `--dry-run` computes the SAME plan the push applies and writes NOTHING (no GitHub writes, no local store writes): `{"dry_run":true,"repo","repo_source","would_create","would_update","would_skip","would_comment","actions":[{"id","action":"create"\|"update"\|"skip","reason","remote_number"?,"remote_url"?,"comments"?}],"warnings":[]}` (alphabetical). Apply: `{"repo","repo_source","created","updated","skipped","comments_created","results":[{"id","action":"created"\|"updated"\|"skipped","remote_number"?,"remote_url"?,"comments_created"?}],"warnings":[]}` (alphabetical); per-issue `external_ref` + `metadata.sync` are saved as progress so an aborted push is resume-safe |
 | `version` | text: `bleat version <ver>[ (<commit> <date>)]`. The unstamped working-tree default is `bleat version 0.1.0`; released binaries stamp the v-less tag and append the commit/date, e.g. `bleat version 0.2.0 (abc1234 2026-01-02T03:04:05Z)` |
+| `sync --push\|--pull\|--all [--remote=<name>] [--dry-run]` | git push/pull of the canonical store: `{"after","before","branch","direction","dry_run","pulled","pushed","remote"}` (alphabetical, booleans real). Direction is EXPLICIT — none or more than one → exit 2. `--dry-run` computes the plan from last-known tracking refs and writes NOTHING (no push, fetch or rebase); pull first to refresh behind counts. `--remote` defaults to `origin`. CLI-only (not an MCP tool) |
 | `mcp` | no envelope: runs the native MCP server over stdio (stdout is the protocol channel). Takes no flags beyond `--actor`; tools return the SAME envelopes as the `--json` verbs, with the same default limits (ready 100, search 50). See `docs/MCP.md` |
 
 `github push` details: `repo_source` names where the repository came from
@@ -116,6 +117,12 @@ Not initialized: exit 3, stderr `Error: no bleat store found` + hint
 `bleat mcp` serves WITHOUT a store (needsStore=false); not-initialized
 surfaces as a TOOL ERROR (isError) inside the protocol, never exit 3, and
 the verb exits 0 on clean stdin EOF.
+
+`sync` / commit-on-write: issue mutations commit `.issues/` once per user
+mutation (topic `bleat: <verb> <id>`); a store outside a git working tree skips
+the commit (file-only mode). Author comes from git config at the edge; a git
+repo without `user.name`/`user.email` fails the write with a configure-identity
+error. GitHub mirror (`github push`, M7) is separate from git `sync`.
 
 ## Storage (unchanged from DESIGN.md)
 

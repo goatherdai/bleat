@@ -229,6 +229,7 @@ var commands = map[string]command{
 	"prime":    {func(e *Env, _ *flags, _ []string) int { return e.cmdPrime() }, true},
 	"doctor":   {func(e *Env, f *flags, _ []string) int { return e.cmdDoctor(f) }, true},
 	"github":   {func(e *Env, f *flags, ops []string) int { return e.cmdGithub(f, ops) }, true},
+	"sync":     {func(e *Env, f *flags, ops []string) int { return e.cmdSync(f, ops) }, true},
 	"mcp":      {func(e *Env, f *flags, _ []string) int { return e.cmdMCP(f) }, false},
 }
 
@@ -249,6 +250,7 @@ func (e *Env) usage() {
 	fmt.Fprintln(e.Stderr, "  memories [keyword]                   list memories")
 	fmt.Fprintln(e.Stderr, "  prime | doctor | stats | where | version")
 	fmt.Fprintln(e.Stderr, "  github push [--dry-run] [--repo=o/n]  mirror issues to GitHub")
+	fmt.Fprintln(e.Stderr, "  sync --push|--pull|--all [--remote]   git push/pull (--dry-run)")
 	fmt.Fprintln(e.Stderr, "  import <file.jsonl> | export [file]  JSONL interchange")
 	fmt.Fprintln(e.Stderr, "  mcp                                  MCP server over stdio")
 }
