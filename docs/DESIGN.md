@@ -281,6 +281,74 @@ Tool reference and client configuration: `docs/MCP.md`.
 - Expected finding: single-file merge hotspot — this validates the file-per-issue
   design. Do NOT flip the live repo's config without explicit owner approval.
 
+## Canonical store — cross-location writes (bf4z / bleat-4xuo)
+
+**Problem.** A session in a git worktree writes issues into that worktree's own
+`.issues/` checkout, dirtying its `git status`; a bleat in another location has
+no clean target. **Fix.** ONE canonical store per repo, decoupled from code
+worktrees; issue writes go there and never touch the session checkout.
+
+**Principle.** Cross-location sync rides **git itself** (commit/push/pull), NOT
+GitHub. GitHub sync (M7 `lo6d`/`zb8g`) is the human↔machine interface; the
+canonical store is git's job. Both are already built on the git-aware seam
+(`bleat-10jl`/`bleat-npuk`).
+
+### Decision record (all OWNER DECISIONS, 2026-12-06/07)
+
+| # | Decision | Settled |
+| --- | --- | --- |
+| D1 topology | Central registry `~/.bleat/config.json` mapping `repo-id → {path, remote}` + a dedicated canonical clone at `~/.bleat/stores/<repo-id>/` checked out to `main` (the "portable A" refinement: a raw path pointer breaks when a repo moves; repo-id travels with the repo) | 2026-12-06 |
+| D2 discovery | `repo-id` = UUID committed in `.issues/config.json` (works without a remote; chosen over origin-URL). `store.Discover` reads it and looks up the registry; `BLEAT_DIR` stays the explicit override. Facade-first: CLI, MCP, and embedded yaah all inherit it | 2026-12-06 |
+| D3 propagation | Git-aware core via the seam: os/exec now (abstract `Git` port), explicit `bleat sync`, non-ff → fetch/rebase/retry. **Implemented** (`bleat-npuk`) | 2026-12-06 |
+| D4 concurrency | cq5k in-process mutex + git index-lock serialization + cross-machine non-ff retry. **Implemented** (`bleat-cq5k`) | 2026-12-07 |
+| D5 guarantee | Code worktree `git status` stays clean: writes go to canonical, never the session checkout | 2026-12-06 |
+| D6 embedding | Facade-first discovery redirect (no CLI-only env hacks); embedded `facade.Discover` inherits it; links epic `gmiv` | 2026-12-06 |
+| D-read | `list`/`show`/`ready`/`search`/`stats` MERGE local (dev checkout) + canonical, each issue tagged `local-only` / `canonical-only` (needs sync) / `both` (in sync, or `divergent`). Canonical is write-authoritative so it wins on field conflicts; local is a read-only last-synced snapshot | 2026-12-07 |
+| D-write | Writes go ONLY to canonical (single authoritative source), preserving no-dirty. Local visibility comes from D-read, not a second write target. Optional later: refresh local after write (create + auto-pull) as a view refresh, still clean | 2026-12-07 |
+
+### Runtime model
+
+1. **init** (in a git repo, any location): write `.issues/config.json` with
+   `prefix` + `repo_id` (UUID); set up the canonical clone at
+   `~/.bleat/stores/<repo-id>` (clone origin, checkout `main`); register
+   `repo-id → {path, remote}` in `~/.bleat/config.json`; commit + push config.
+   Existing stores without `repo_id` stay file-only (no behavior change).
+2. **create/update/…**: resolve repo-id → registry → canonical path; write the
+   issue file to the canonical clone and commit there (commit-on-write). The
+   dev checkout is never written.
+3. **read**: merge local + canonical (D-read); provenance shows what needs sync.
+4. **sync**: `bleat sync` pushes/pulls from the canonical clone (already built);
+   non-ff retries via the seam.
+
+### Envelope note
+
+D-read adds ONE additive, documented field to list/show envelopes (e.g.
+`"location":"local"|"canonical"|"both"` + a `"needs_sync"` bool), pinned in
+`docs/API.md`. No existing field is removed or re-typed.
+
+### Phased implementation (actionable)
+
+- **P0 — identity plumbing.** Add `repo_id` to `Config` + the central registry
+  type/read/write (`~/.bleat/config.json`). No redirect yet; stores without
+  `repo_id` keep current behavior. Acceptance: unit tests round-trip the
+  registry; `doctor` ignores the new field; no envelope change.
+- **P1 — discovery redirect (facade-first).** `store.Discover`/a `Resolve`
+  returns the canonical write path when a store is canonical-managed; reads
+  merge (D-read) behind the facade so CLI + MCP + embedders inherit it.
+  Acceptance: `BLEAT_DIR` still wins; unregistered repo-id falls back to local
+  (no crash); MCP and facade use the same resolution.
+- **P2 — canonical init.** `bleat init` in a git repo generates `repo_id`,
+  clones + registers the canonical store, commits + pushes config.
+  Acceptance: fresh repo → canonical clone exists + registry entry; re-init is
+  idempotent; non-git dir still file-only.
+- **P3 — write redirect + no-dirty tests.** Mutations target canonical; commit
+  in the canonical clone. Test: create from location B → location A worktree
+  `git status --porcelain` empty; canonical clone has the issue + a commit;
+  a second clone pulls and sees it.
+- **P4 — workflow guide + cutover.** `docs/CANONICAL-STORE.md` multi-worktree
+  guide; decide per-repo opt-in (bleat dogfoods it only after P0–P3 + owner
+  sign-off, same as the M5 coexistence rule).
+
 ## Milestones
 
 - M0: this plan; create `goatherdai/bleat` repo skeleton (Go, MIT OR Apache-2.0,
@@ -296,6 +364,10 @@ Tool reference and client configuration: `docs/MCP.md`.
 - M6: native MCP server — `bleat mcp` subcommand, official Go SDK pinned v1.3.0,
   stdio, in-process via the facade; facade extended with the verb-level
   composition (Create/Update/dep achieved-semantics/filter defaults/limits/Where).
+- M7: GitHub two-way sync (pull + conflict model) — design-first, `bleat-lo6d`/`bleat-zb8g`.
+- M8: canonical store — cross-location writes with no session dirtying
+  (repo-id + central registry + canonical clone + write redirect + merged read);
+  implemented in P0–P4 above, tracked by `bleat-xjb4`.
 
 ## Risks
 
