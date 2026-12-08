@@ -8,7 +8,7 @@
   "assignee": "greg",
   "created_at": "2026-12-06T23:04:34.249809058Z",
   "created_by": "greg",
-  "updated_at": "2026-12-08T02:59:42.240889584Z",
+  "updated_at": "2026-12-08T03:01:05.865869027Z",
   "started_at": "2026-12-08T02:55:42.812108313Z",
   "dependencies": [
     {
@@ -60,6 +60,12 @@
       "author": "greg",
       "text": "OWNER DECISION 2026-12-07 (conflict apply): atomic abort + report. If any field conflict exists, apply writes NOTHING: emit a conflicts envelope (per-field id/field/local/remote/base) and exit 1. dry-run uses the SAME predicate so its plan is identical to apply. User resolves, then retries. pull-twice = no-op is required.",
       "created_at": "2026-12-08T02:59:42.240889494Z"
+    },
+    {
+      "id": "68c444d4-89e7-4812-a67f-5f59f3c4c94f",
+      "author": "greg",
+      "text": "DESIGN DELIVERED: docs/DESIGN.md now has the M7 two-way pull section (decision record D1-D6, identity mapping, implementation phases) and docs/API.md pins the github pull verb + envelopes. All six owner decisions settled. Implementation children filed under bleat-lo6d: c6zm (Remote port + GitHub adapter + fake), jpxd (pull plan + field-level 3-way merge), zgvl (pull apply + atomic conflicts + bookkeeping), qabl (github pull verb + dry-run parity + tests), sequenced c6zm -> jpxd -> zgvl -> qabl.",
+      "created_at": "2026-12-08T03:01:05.865868927Z"
     }
   ]
 }
