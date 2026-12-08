@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.5.0](https://github.com/goatherdai/bleat/compare/v1.4.0...v1.5.0) (2026-12-08)
+
+
+### Features
+
+* structured GitHub linkage schema (M7-ready) before yaah re-push ([#25](https://github.com/goatherdai/bleat/issues/25)) ([14cf5e6](https://github.com/goatherdai/bleat/commit/14cf5e6ae481d4194d1f5309e4da278b1d280e00))
+
+
+### Bug Fixes
+
+* bleat sync targets the canonical write store (bleat-wa4q) ([#27](https://github.com/goatherdai/bleat/issues/27)) ([528ca73](https://github.com/goatherdai/bleat/commit/528ca7321ea3276045f5c7f131670bc91d8445b3))
+* **github:** make the mirror canonical-aware (bleat-2djh) ([#28](https://github.com/goatherdai/bleat/issues/28)) ([8ff0838](https://github.com/goatherdai/bleat/commit/8ff0838e80386149bef3c066aadae2fb768c0eea))
+
 ## [1.4.0](https://github.com/goatherdai/bleat/compare/v1.3.1...v1.4.0) (2026-12-07)
 
 
