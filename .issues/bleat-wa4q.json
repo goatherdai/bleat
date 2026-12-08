@@ -3,12 +3,14 @@
   "title": "Fix: bleat sync must target the canonical write store",
   "description": "Bug: in canonical-store mode, `bleat sync` operates on the LOCAL checkout instead of the canonical clone. internal/cli/sync.go calls bleat.Sync(e.Store.Dir, ...) and facade Store.Sync calls Sync(s.Dir(), ...) — neither resolves WriteStore(). Result: issue mutations commit into ~/.bleat/stores/<repo-id>/, but sync pushes/pulls the local repo (which has no new issue commits), so canonical commits are never published and pulls never reach the canonical clone. Fix: resolve the write store in both paths (facade Store.Sync under its lock; CLI cmdSync via e.Store.WriteStore()) and pass ws.Dir to git.Sync. Add a regression test that sets up a canonical store with a bare-remote origin, creates an issue (commit lands in canonical), then syncs and asserts the bare remote receives the commit/issue and the local worktree stays clean.",
   "acceptance_criteria": "bleat sync --push/--pull target the canonical clone when canonical-managed; file-only behavior unchanged; regression test proves remote receives the canonical commit and local worktree stays clean; go test ./... green.",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 1,
   "issue_type": "task",
   "assignee": "greg",
   "created_at": "2026-12-08T05:25:01.551273415Z",
   "created_by": "greg",
-  "updated_at": "2026-12-08T05:25:09.312339364Z",
-  "started_at": "2026-12-08T05:25:09.312339364Z"
+  "updated_at": "2026-12-08T05:29:49.939443274Z",
+  "started_at": "2026-12-08T05:25:09.312339364Z",
+  "closed_at": "2026-12-08T05:29:49.939443274Z",
+  "close_reason": "Fixed in PR #27: facade Store.Sync and CLI cmdSync now resolve WriteStore(), so sync pushes/pulls the canonical clone. Regression test proves the remote receives canonical commits and the local worktree stays clean."
 }
