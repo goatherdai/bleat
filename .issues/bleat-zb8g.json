@@ -8,7 +8,7 @@
   "assignee": "greg",
   "created_at": "2026-12-06T23:04:34.249809058Z",
   "created_by": "greg",
-  "updated_at": "2026-12-08T02:55:42.812108313Z",
+  "updated_at": "2026-12-08T02:56:48.799777498Z",
   "started_at": "2026-12-08T02:55:42.812108313Z",
   "dependencies": [
     {
@@ -24,6 +24,12 @@
       "author": "greg",
       "text": "OWNER sync motivations + scope (2026-12-06): GitHub sync serves TWO distinct purposes — keep them separate. (1) HUMAN-MACHINE INTERFACE: publish bleat's machine/LLM view into GitHub's human view and back, so GitHub works as a collaboration interface. Consider a GENERIC pluggable backend adapter so GitHub is not hardcoded (could target GitLab/other or a custom human view) — design the remote seam as an interface, GitHub one implementation. (2) CROSS-LOCATION issue creation (add a bleat to a repo from another worktree/location without dirtying an active session) is NOT GitHub's job — it is git-native, tracked separately in the canonical-store issue (related). Do not solve cross-location via GitHub. SYNC-SCOPE DECISION for embedding: build pull FACADE-FIRST (hoist the github plan/apply logic from internal/cli into the facade or a public sync package, keep CLI/MCP thin) so yaah embedding can use sync in-process; this also settles the embedding epic's GitHub-sync-scope question. The conflict model (this issue's crux) must account for a generic backend, not GitHub-specific assumptions.",
       "created_at": "2026-12-06T23:12:35.872936345Z"
+    },
+    {
+      "id": "b0bd5f14-0d45-4518-8689-7444ef7272fc",
+      "author": "greg",
+      "text": "OWNER DECISION 2026-12-07 (conflict model): field-level 3-way merge backed by an additive synced-base snapshot in metadata.sync (the last-pushed field values, not just the hash). For each comparable field: if only one side changed from base, take that side; if both changed identically, keep it; if both changed differently, surface a deterministic per-field conflict in a conflicts envelope + dry-run warnings. metadata.sync.hash stays the change-detection digest; the new base snapshot supplies the merge base. No silent overwrites.",
+      "created_at": "2026-12-08T02:56:48.799777278Z"
     }
   ]
 }
