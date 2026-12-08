@@ -47,9 +47,14 @@ func Sync(dir, direction, remote string, dryRun bool) (SyncResult, error) {
 }
 
 // Sync is the facade form: it runs the whole push/pull under the same RWMutex
-// as issue writes and commits, so a sync cannot race a mutation.
+// as issue writes and commits, so a sync cannot race a mutation. In canonical
+// mode it targets the canonical clone (the write store), not the local checkout.
 func (s *Store) Sync(direction, remote string, dryRun bool) (SyncResult, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return Sync(s.Dir(), direction, remote, dryRun)
+	ws, err := s.writeStore()
+	if err != nil {
+		return SyncResult{}, err
+	}
+	return Sync(ws.Dir, direction, remote, dryRun)
 }

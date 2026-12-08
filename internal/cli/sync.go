@@ -17,7 +17,13 @@ func (e *Env) cmdSync(f *flags, operands []string) int {
 		return e.usagef("usage: bleat sync --push|--pull|--all [--remote=<name>] [--dry-run]")
 	}
 
-	res, err := bleat.Sync(e.Store.Dir, direction, f.last("remote"), f.truthy("dry-run"))
+	// Canonical mode: sync the canonical clone, not the local checkout (writes
+	// commit there, so the local repo has nothing to publish).
+	ws, err := e.Store.WriteStore()
+	if err != nil {
+		return e.fail(err)
+	}
+	res, err := bleat.Sync(ws.Dir, direction, f.last("remote"), f.truthy("dry-run"))
 	if err != nil {
 		return e.fail(err)
 	}
