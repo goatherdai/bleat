@@ -1,0 +1,12 @@
+{
+  "id": "bleat-qabl",
+  "title": "M7/4: github pull verb + dry-run parity + tests",
+  "description": "Implement M7 phase 4: github pull CLI verb + verification. Wire `bleat github pull [--dry-run] [--repo owner/name]` through the facade sync package with the envelopes pinned in docs/API.md: dry-run plan parity (same predicate as apply, writes nothing), atomic conflict abort + conflicts envelope + exit 1, pull-twice = no-op. CLI contract tests + real-git/GitHub-API-fake integration tests. Docs (DESIGN.md M7 section, API.md pull contract) are already drafted by the design issue; verify they match the implementation.",
+  "acceptance_criteria": "go test ./... green including dry-run-vs-apply parity tests, conflict envelope contract, idempotence; no existing verb envelope changed; MCP tool list unchanged unless separately decided.",
+  "status": "open",
+  "priority": 2,
+  "issue_type": "task",
+  "created_at": "2026-12-08T03:00:43.829584019Z",
+  "created_by": "greg",
+  "updated_at": "2026-12-08T03:00:43.829584019Z"
+}
