@@ -8,7 +8,7 @@
   "assignee": "greg",
   "created_at": "2026-12-06T23:04:34.249809058Z",
   "created_by": "greg",
-  "updated_at": "2026-12-08T02:58:53.565129741Z",
+  "updated_at": "2026-12-08T02:59:20.422652223Z",
   "started_at": "2026-12-08T02:55:42.812108313Z",
   "dependencies": [
     {
@@ -48,6 +48,12 @@
       "author": "greg",
       "text": "OWNER DECISION 2026-12-07 (backend architecture): generic seam + GitHub adapter, facade-first. Define a backend-neutral Remote port (list / create / update / add-comment, plan + apply) with a GitHub adapter and a fake for tests. Hoist plan/apply into a facade-first sync package so CLI, MCP and embedded yaah all use it. No other real backend now; the conflict model must be backend-neutral (no GitHub-specific assumptions in the merge policy).",
       "created_at": "2026-12-08T02:58:53.565127351Z"
+    },
+    {
+      "id": "76e6dfce-c3d7-4fb3-bff6-a53e395444f4",
+      "author": "greg",
+      "text": "OWNER DECISION 2026-12-07 (bookkeeping): after a successful pull apply, advance metadata.sync hash + base snapshot to the merged bleat issue so the next push/pull starts from the reconciled state; keep number and pushed_at as the last successful push facts. Prevents repeated conflict loops.",
+      "created_at": "2026-12-08T02:59:20.422652143Z"
     }
   ]
 }
