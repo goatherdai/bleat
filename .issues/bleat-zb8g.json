@@ -8,7 +8,7 @@
   "assignee": "greg",
   "created_at": "2026-12-06T23:04:34.249809058Z",
   "created_by": "greg",
-  "updated_at": "2026-12-08T02:59:20.422652223Z",
+  "updated_at": "2026-12-08T02:59:42.240889584Z",
   "started_at": "2026-12-08T02:55:42.812108313Z",
   "dependencies": [
     {
@@ -54,6 +54,12 @@
       "author": "greg",
       "text": "OWNER DECISION 2026-12-07 (bookkeeping): after a successful pull apply, advance metadata.sync hash + base snapshot to the merged bleat issue so the next push/pull starts from the reconciled state; keep number and pushed_at as the last successful push facts. Prevents repeated conflict loops.",
       "created_at": "2026-12-08T02:59:20.422652143Z"
+    },
+    {
+      "id": "ce3ba732-32ea-41a6-a221-2d9bd9afefc8",
+      "author": "greg",
+      "text": "OWNER DECISION 2026-12-07 (conflict apply): atomic abort + report. If any field conflict exists, apply writes NOTHING: emit a conflicts envelope (per-field id/field/local/remote/base) and exit 1. dry-run uses the SAME predicate so its plan is identical to apply. User resolves, then retries. pull-twice = no-op is required.",
+      "created_at": "2026-12-08T02:59:42.240889494Z"
     }
   ]
 }
