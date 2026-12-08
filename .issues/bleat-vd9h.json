@@ -1,0 +1,13 @@
+{
+  "id": "bleat-vd9h",
+  "title": "canonical github push: failure-window docs + file-only commit behavior + provenance pins",
+  "description": "Non-blocking residuals from the independent review of bleat-2djh (commit de08090, PASS no blocker/major):\n\n1. (minor) github.go:157-171: a failed applyPlan or commitWrite leaves the canonical clone with uncommitted bookmark writes (git-free ws.Save during apply, commit only afterward); a `bleat sync --pull` in that window hits a dirty tree. Re-run is safe (Index() sees on-disk bookmarks; payload-hash + marker-first dedup), but document the dirty-clone window or commit before surfacing the error. UNVERIFIED whether sync --pull refuses a dirty clone.\n2. (minor) github.go:163-169: behavior change in FILE-ONLY fallback (unregistered repo-id / BLEAT_DIR) inside a git repo: push previously used git-free st.Save (checkout left dirty); now commitWrite commits the dev checkout's .issues, and CommitPaths('.') sweeps all pending .issues changes into the 'bleat: github push' commit, not just bookmarks. Consistent with one-commit-per-mutation doctrine, but worth a CANONICAL-STORE.md sentence.\n3. (nit) local-only issues are materialized into the canonical clone on push (local pointer saved via ws into canonical dir) — presumably intended canonicalization; tests don't pin it and a stale dev copy could conflict at a later git pull. Add an assertion or doc note.\n4. (nit) WriteStore() resolved twice (applyPlan arg + inside commitWrite); a commit(ws.Dir, msg) seam would keep written/committed dirs provably identical.\n5. (nit) docs/DESIGN.md P2 'commits the config locally' is ambiguous between the repo's repo_id file and the ~/.bleat/config.json registry entry (the latter isn't committable in-repo).\n\nVerified by the orchestrator: docs/CANONICAL-STORE.md committed content is correct; TestGithubCanonicalDryRun + TestGithubCanonicalPush PASS; full go test ./... -count=1 exit 0 in the real repo.",
+  "acceptance_criteria": "Document or fix the dirty-clone failure window; document the file-only-git commit behavior change; add an assertion/doc note for local-only issue materialization; clarify DESIGN.md P2 wording.",
+  "status": "open",
+  "priority": 3,
+  "issue_type": "task",
+  "created_at": "2026-12-08T08:00:00Z",
+  "created_by": "greg",
+  "updated_at": "2026-12-08T08:00:00Z",
+  "revision": "1"
+}
