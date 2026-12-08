@@ -7,7 +7,7 @@
   "issue_type": "task",
   "created_at": "2026-12-06T23:12:35.834055462Z",
   "created_by": "greg",
-  "updated_at": "2026-12-08T02:55:19.341442125Z",
+  "updated_at": "2026-12-08T02:55:42.788962076Z",
   "closed_at": "2026-12-08T02:55:19.341442125Z",
   "close_reason": "Delivered by bleat-xjb4 (P0-P4): canonical store with repo_id + central registry, merged read, canonical init, write redirect with no-dirty guarantee, and opt-in . PR #23 merged. Parent issue now fully satisfied.",
   "dependencies": [
@@ -36,6 +36,12 @@
       "author": "greg",
       "text": "Design-first (owner: plan it well before taking it on; keep embedding as a follow-on). Plan: .agents/plans/bf4z-canonical-store/PLAN.md. Design prerequisite child: bleat-4xuo (settles topology D1, discovery pointer D2, propagation D3, concurrency D4, no-dirty guarantee D5, embedding follow-on D6). Key verified fact: bleat never shells out to git — file-only atomic writes; propagation is external git, so the canonical-store design must decide whether to stay file-only (v1) or add a sync verb. Facade-first so the embedding epic gmiv is a clean follow-on; cq5k concurrency is a prerequisite. Cross-location is git-native, separate from M7 GitHub sync.",
       "created_at": "2026-12-06T23:18:20.799576907Z"
+    },
+    {
+      "id": "2b905111-3c70-4eec-9b41-ea05659b0bbf",
+      "author": "greg",
+      "text": "Close reason clarifier: fully delivered by bleat-xjb4 P0-P4 (repo_id + central registry, merged read, canonical init, write redirect/no-dirty, opt-in bleat init --canonical), PR #23 merged.",
+      "created_at": "2026-12-08T02:55:42.788961807Z"
     }
   ]
 }
