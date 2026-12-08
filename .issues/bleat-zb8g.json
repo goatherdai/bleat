@@ -2,14 +2,16 @@
   "id": "bleat-zb8g",
   "title": "M7 design: GitHub pull conflict model + identity mapping",
   "description": "Design deliverable that BLOCKS M7 implementation. Settle the hard decisions pull introduces (the v1 'bidirectional GitHub merge' non-goal). Output: docs/DESIGN.md M7 section + docs/API.md pull verb contract + a conflict-policy decision record.\n\nDESIGN QUESTIONS:\n1. IDENTITY MAPPING: GitHub issue # <-> bleat id via metadata.sync.number (mirror-owned bookmark, the ONLY trustworthy source per github.go) + external_ref. GitHub-only issues (no bleat counterpart) -> mint new bleat ids (prefix, collision avoidance). Never trust a foreign-repo external_ref (push already guards this).\n2. CONFLICT MODEL (the crux): 3-way merge with metadata.sync.hash as the last-pushed base. Local-edited + remote-edited since last sync -> define deterministic resolution: bleat-wins / github-wins / field-level merge / manual-conflict-report. Decide per-field vs whole-issue, and how conflicts surface (dry-run warnings, exit code, a conflicts envelope).\n3. STATE RECONCILIATION: open/closed both directions; GitHub-side deletions/locks/transfers; label/assignee/milestone mapping (bleat has labels/assignee/priority/type; GitHub has labels/assignee/milestone/state). What maps, what is ignored, what is lossy.\n4. COMMENTS: push currently create-missing only (edits NOT re-synced in v1). Decide pull comment policy (create-missing reverse? two-way edits? author/timestamp mapping).\n5. SYNC BOOKKEEPING: when pull advances metadata.sync (hash/pushed_at/number) vs push; ensure pull does not clobber a pending local edit or a mirror-owned bookmark; define the post-pull bookmark state.\n6. PARITY + OPS: github pull --dry-run plan envelope parity with push; reuse github_api.go auth/rate-limit/pagination; idempotence (pull twice = no-op).\n\nCONSTRAINTS: facade stdlib-only; no go-floor raise; CLI/MCP one-schema contract preserved; design must keep the additive-only facade contract stable. Depends on nothing; blocks the M7 epic's implementation children.",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 1,
   "issue_type": "task",
   "assignee": "greg",
   "created_at": "2026-12-06T23:04:34.249809058Z",
   "created_by": "greg",
-  "updated_at": "2026-12-08T03:01:05.865869027Z",
+  "updated_at": "2026-12-08T03:01:05.889966573Z",
   "started_at": "2026-12-08T02:55:42.812108313Z",
+  "closed_at": "2026-12-08T03:01:05.889966573Z",
+  "close_reason": "M7 design record delivered: docs/DESIGN.md two-way pull section + docs/API.md pull contract; six owner decisions settled (field merge with base snapshot, create-missing comments, core-field lossy mapping, generic Remote seam facade-first, advance bookmark to merged state, atomic conflict abort). Implementation children c6zm/jpxd/zgvl/qabl filed under bleat-lo6d.",
   "dependencies": [
     {
       "created_at": "2026-12-06T23:04:34.258806304Z",
