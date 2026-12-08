@@ -120,11 +120,16 @@ func (e *Env) cmdGithub(f *flags, operands []string) int {
 		return e.failf("no GitHub token: set GITHUB_TOKEN or GH_TOKEN")
 	}
 
-	issues, err := e.Store.LoadAll()
+	// Merged read: Index() folds in the canonical store when this store is
+	// canonical-managed, so canonical-only issues are planned too (the merged
+	// slice is sorted by id; file-only stores see exactly the local read).
+	// byID shares ix.Issues' pointers, so saveSync's in-place bookmark updates
+	// stay visible to the second pass's remoteNumberForSync.
+	ix, err := e.Store.Index()
 	if err != nil {
 		return e.fail(err)
 	}
-	ix := store.NewIndex(issues)
+	issues := ix.Issues
 	byID := make(map[string]*store.Issue, len(issues))
 	for _, i := range issues {
 		byID[i.ID] = i
@@ -149,10 +154,22 @@ func (e *Env) cmdGithub(f *flags, operands []string) int {
 		return 0
 	}
 
-	rep, err := applyPlan(ctx, plan, ix, byID, e.Store, c)
+	// Bookmarks are written through WriteStore (the canonical clone when
+	// canonical-managed, else the local store) so the dev checkout stays clean,
+	// then committed there — the same one-commit-per-mutation rule as every
+	// other write verb. Outside a git repo the commit is a no-op.
+	ws, err := e.Store.WriteStore()
 	if err != nil {
 		return e.fail(err)
 	}
+	rep, err := applyPlan(ctx, plan, ix, byID, ws, c)
+	if err != nil {
+		return e.fail(err)
+	}
+	if code := e.commitWrite("bleat: github push"); code != 0 {
+		return code
+	}
+
 	if e.json {
 		e.printJSON(renderApplyJSON(rep))
 	} else {

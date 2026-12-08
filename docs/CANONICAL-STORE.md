@@ -49,8 +49,9 @@ bleat sync --pull         # refresh canonical from origin
 
 - Issue writes go to the canonical clone, never to your code checkout.
 - Your code worktree's `git status` stays clean while you track issues.
-- Your local `.issues/` only changes when you `bleat sync --pull` (a committed
-  pull, so still clean).
+- `bleat sync --pull` refreshes the canonical clone from origin (a committed
+  pull there); your code checkout catches up with its own `git pull`. In
+  canonical mode bleat never writes into your checkout's `.issues/`.
 
 ## Reading: local vs canonical
 
