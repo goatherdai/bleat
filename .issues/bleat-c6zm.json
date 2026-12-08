@@ -1,0 +1,20 @@
+{
+  "id": "bleat-c6zm",
+  "title": "M7/1: Remote port + GitHub adapter + fake (facade-first)",
+  "description": "Implement phase 1 of M7 (docs/DESIGN.md \"GitHub sync — M7 two-way pull\"): a backend-neutral Remote port (list issues, create/update issue, add comment; plan + apply) with a GitHub adapter built on the existing github_api.go seams and a fake adapter for tests. Hoist the github plan/apply logic from internal/cli into a facade-first sync package so CLI, MCP and embedded yaah share it. Keep the facade stdlib-only; the GitHub SDK/auth stays isolated in the adapter. No other real backend now; keep the port free of GitHub-specific types so the conflict model is backend-neutral.",
+  "acceptance_criteria": "Remote port + GitHub adapter + fake exist; facade exposes the sync surface without third-party imports; existing github push behavior and envelopes unchanged.",
+  "status": "open",
+  "priority": 2,
+  "issue_type": "task",
+  "created_at": "2026-12-08T03:00:23.692942377Z",
+  "created_by": "greg",
+  "updated_at": "2026-12-08T03:00:51.608330619Z",
+  "dependencies": [
+    {
+      "created_at": "2026-12-08T03:00:51.608330319Z",
+      "created_by": "greg",
+      "depends_on_id": "bleat-zb8g",
+      "type": "related"
+    }
+  ]
+}

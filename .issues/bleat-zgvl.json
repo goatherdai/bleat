@@ -1,0 +1,26 @@
+{
+  "id": "bleat-zgvl",
+  "title": "M7/3: pull apply — atomic conflicts + bookkeeping",
+  "description": "Implement M7 phase 3: pull apply. Apply the plan from M7/2: create/update bleat issues and create-missing comments; advance metadata.sync hash + base snapshot to the MERGED issue after a successful apply, keeping number and pushed_at as last-push facts. ATOMIC abort: if any field conflict exists, write NOTHING and emit the conflicts envelope with exit 1. Preserve the one-schema CLI/MCP contract; reuse github_api.go auth/rate-limit/pagination. No partial writes on conflict.",
+  "acceptance_criteria": "Apply is atomic on conflict; bookkeeping advances only on success; tests prove no writes on conflict, correct bookmark state, comment create-missing, and resume-safe behavior.",
+  "status": "open",
+  "priority": 2,
+  "issue_type": "task",
+  "created_at": "2026-12-08T03:00:32.726968478Z",
+  "created_by": "greg",
+  "updated_at": "2026-12-08T03:00:51.653430143Z",
+  "dependencies": [
+    {
+      "created_at": "2026-12-08T03:00:43.875341414Z",
+      "created_by": "greg",
+      "depends_on_id": "bleat-jpxd",
+      "type": "blocks"
+    },
+    {
+      "created_at": "2026-12-08T03:00:51.653429873Z",
+      "created_by": "greg",
+      "depends_on_id": "bleat-zb8g",
+      "type": "related"
+    }
+  ]
+}

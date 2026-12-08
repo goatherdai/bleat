@@ -329,21 +329,22 @@ func marker(id string) string { return "<!-- bleat:" + id + " -->" }
 // parseIssueRef extracts owner/name and the issue number from a GitHub issue or
 // API URL. ok is false when the URL does not look like an issue reference.
 func parseIssueRef(url string) (ownerRepo string, number int, ok bool) {
-	// Normalize to a bare path: strip scheme and host.
-	s := strings.TrimRight(strings.TrimSpace(url), "/")
-	s = strings.TrimSuffix(s, ".git")
-	if i := strings.Index(s, "://"); i >= 0 {
-		s = s[i+3:]
-		if j := strings.Index(s, "/"); j >= 0 {
-			s = s[j+1:]
-		} else {
-			return "", 0, false
-		}
+	// Only canonical GitHub hosts are mirror-owned: a foreign host is never a
+	// valid bleat<->GitHub identity (M7 schema validation).
+	s := strings.TrimSpace(url)
+	var path string
+	switch {
+	case strings.HasPrefix(s, "https://github.com/"):
+		path = strings.TrimPrefix(s, "https://github.com/")
+	case strings.HasPrefix(s, "https://api.github.com/"):
+		path = strings.TrimPrefix(s, "https://api.github.com/")
+	default:
+		return "", 0, false
 	}
-	parts := strings.Split(s, "/")
-	// Find /issues/<n>; the owner/name are the two segments before it, which
-	// works for both /<owner>/<name>/issues/<n> and the API form
-	// /repos/<owner>/<name>/issues/<n>.
+	path = strings.TrimRight(strings.TrimSuffix(path, ".git"), "/")
+	parts := strings.Split(path, "/")
+	// Find /issues/<n>; owner/name are the two preceding segments, for both
+	// /<owner>/<name>/issues/<n> and /repos/<owner>/<name>/issues/<n>.
 	for i := 0; i+1 < len(parts); i++ {
 		if parts[i] == "issues" {
 			if n, err := strconv.Atoi(parts[i+1]); err == nil && n > 0 && i >= 2 {

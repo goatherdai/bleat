@@ -595,7 +595,7 @@ func applyPlan(ctx context.Context, plan *ghPlan, ix *store.Index, byID map[stri
 			}
 			commented, commentsOK := pushComments(ctx, c, plan.Repo, remote.Number, a.Comments, &rep.Warnings)
 			rep.CommentsCreated += commented
-			if err := saveSync(st, iss, url, a.Hash, remote.Number, closeOK && commentsOK); err != nil {
+			if err := saveSync(st, iss, plan.Repo, url, a.Hash, remote.Number, closeOK && commentsOK); err != nil {
 				return rep, err
 			}
 			rep.Created++
@@ -617,7 +617,7 @@ func applyPlan(ctx context.Context, plan *ghPlan, ix *store.Index, byID map[stri
 			// A degraded update (comment fetch failed) has an UNKNOWN comment set:
 			// never record a full hash, or the deferred comments would be skipped
 			// forever. An empty hash forces the next run to reconcile via re-fetch.
-			if err := saveSync(st, iss, url, a.Hash, remote.Number, commentsOK && !a.Degraded); err != nil {
+			if err := saveSync(st, iss, plan.Repo, url, a.Hash, remote.Number, commentsOK && !a.Degraded); err != nil {
 				return rep, err
 			}
 			rep.Updated++
@@ -665,16 +665,22 @@ func applyPlan(ctx context.Context, plan *ghPlan, ix *store.Index, byID map[stri
 // recomputes the issue as changed and retries the missing sub-writes instead of
 // skipping it forever. ExternalRef + number are always recorded so the remote is
 // still matched (no duplicate create).
-func saveSync(st *store.Store, iss *store.Issue, url, hash string, number int, fully bool) error {
+func saveSync(st *store.Store, iss *store.Issue, repo, url, hash string, number int, fully bool) error {
 	iss.ExternalRef = url
 	stored := hash
-	if !fully {
-		stored = ""
+	var base map[string]any
+	if fully {
+		base = iss.SyncBase()
+	} else {
+		stored = "" // incomplete sub-writes: force a retry on the next push
 	}
 	iss.SetSync(store.SyncState{
+		Provider: "github",
+		Repo:     repo,
+		Number:   number,
 		Hash:     stored,
 		PushedAt: time.Now().UTC().Format(time.RFC3339),
-		Number:   number,
+		Base:     base,
 	})
 	return st.Save(iss)
 }

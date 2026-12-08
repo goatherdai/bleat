@@ -7,13 +7,21 @@
   "issue_type": "epic",
   "created_at": "2026-12-06T23:04:34.236966471Z",
   "created_by": "greg",
-  "updated_at": "2026-12-06T23:37:14.566463722Z",
+  "updated_at": "2026-12-08T03:01:05.917451598Z",
   "dependencies": [
     {
       "created_at": "2026-12-06T23:37:14.566463492Z",
       "created_by": "greg",
       "depends_on_id": "bleat-10jl",
       "type": "related"
+    }
+  ],
+  "comments": [
+    {
+      "id": "1961b492-e950-45e3-b893-e6c34f610d39",
+      "author": "greg",
+      "text": "M7 design complete (bleat-zb8g closed). All six decisions recorded in docs/DESIGN.md + docs/API.md. Implementation is now unblocked in four sequenced children: bleat-c6zm (Remote port + GitHub adapter + fake, facade-first) -> bleat-jpxd (pull plan, field-level 3-way merge) -> bleat-zgvl (pull apply, atomic conflicts, bookkeeping) -> bleat-qabl (github pull verb + dry-run parity + tests).",
+      "created_at": "2026-12-08T03:01:05.917451378Z"
     }
   ]
 }

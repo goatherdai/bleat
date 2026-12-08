@@ -354,6 +354,13 @@ func TestGithubCreatePushesAndSavesSync(t *testing.T) {
 	}
 	if sync, ok := reloaded.GetSync(); !ok || sync.Hash == "" || sync.Number != 1 {
 		t.Fatalf("sync state = %+v ok=%v", sync, ok)
+	} else {
+		if sync.Provider != "github" || sync.Repo != "acme/widget" {
+			t.Fatalf("sync identity = %+v, want github/acme/widget", sync)
+		}
+		if sync.Base == nil || sync.Base["title"] != reloaded.Title {
+			t.Fatalf("sync base snapshot = %+v", sync.Base)
+		}
 	}
 	// Labels carry the store vocabulary.
 	hasType, hasPrio := false, false
@@ -917,6 +924,9 @@ func TestGithubParseIssueRef(t *testing.T) {
 	}
 	if _, _, ok := parseIssueRef("https://github.com/acme/widget/pull/5"); ok {
 		t.Fatalf("parseIssueRef should reject a non-issue URL")
+	}
+	if _, _, ok := parseIssueRef("https://gitlab.com/acme/widget/issues/5"); ok {
+		t.Fatalf("parseIssueRef should reject a foreign host")
 	}
 }
 
