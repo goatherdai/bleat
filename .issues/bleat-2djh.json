@@ -1,0 +1,15 @@
+{
+  "id": "bleat-2djh",
+  "title": "github push: make the mirror canonical-aware (Index reads + WriteStore bookmark saves)",
+  "description": "Found during yaah canonical-store cutover investigation (2026-12-08). The canonical store is fully implemented (PR #23 P0-P4, PR #27 sync fix), but `bleat github push` was NOT canonical-aware: internal/cli/github.go:123 read e.Store.LoadAll() (LOCAL only) and :152 applyPlan(..., e.Store, c) saved external_ref/metadata.sync bookmarks via git-free st.Save on the LOCAL store. In canonical mode the mirror missed canonical-only issues and bookmark writes dirtied the dev checkout (D5 violation) and diverged from the canonical clone.",
+  "acceptance_criteria": "github push in canonical mode mirrors the merged index; bookmarks land on the write store with no dev-worktree dirt; --dry-run zero-write; tests pin both modes; docs agree with code.",
+  "status": "closed",
+  "priority": 2,
+  "issue_type": "task",
+  "created_at": "2026-12-08T06:00:00Z",
+  "created_by": "greg",
+  "updated_at": "2026-12-08T08:30:00Z",
+  "closed_at": "2026-12-08T08:30:00Z",
+  "close_reason": "Fixed in PR #28 (8ff0838e): cmdGithub reads Index() (merged), applyPlan saves via WriteStore(), then commitWrite('bleat: github push'); --dry-run zero-write; docs CANONICAL-STORE.md/DESIGN.md corrected; github_canonical_test.go pins canonical-only-in-plan, clean dev worktree, clone commit, no-op re-push. Independent review PASS no blocker/major; go build/test ./... -count=1/vet/gofmt green; CI green. Residuals filed as bleat-vd9h. Note: this issue record was reconstructed on 2026-12-08 because the original bleat create resolved to a different store (phantom id).",
+  "revision": "1"
+}
