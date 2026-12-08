@@ -8,7 +8,7 @@
   "assignee": "greg",
   "created_at": "2026-12-06T23:04:34.249809058Z",
   "created_by": "greg",
-  "updated_at": "2026-12-08T02:56:48.799777498Z",
+  "updated_at": "2026-12-08T02:57:39.839400445Z",
   "started_at": "2026-12-08T02:55:42.812108313Z",
   "dependencies": [
     {
@@ -30,6 +30,12 @@
       "author": "greg",
       "text": "OWNER DECISION 2026-12-07 (conflict model): field-level 3-way merge backed by an additive synced-base snapshot in metadata.sync (the last-pushed field values, not just the hash). For each comparable field: if only one side changed from base, take that side; if both changed identically, keep it; if both changed differently, surface a deterministic per-field conflict in a conflicts envelope + dry-run warnings. metadata.sync.hash stays the change-detection digest; the new base snapshot supplies the merge base. No silent overwrites.",
       "created_at": "2026-12-08T02:56:48.799777278Z"
+    },
+    {
+      "id": "dc22d7bc-577b-41bd-a041-901e61551bdc",
+      "author": "greg",
+      "text": "OWNER DECISION 2026-12-07 (comments): create-missing reverse. Pull creates GitHub comments not yet mirrored into bleat, deduped by the existing <!-- bleat:<comment-id> --> marker so bleat-originated comments are skipped. No comment-edit re-sync in either direction (symmetric with v1 push). Author is mapped from the GitHub login; GitHub created_at is preserved as the bleat comment timestamp.",
+      "created_at": "2026-12-08T02:57:39.839400185Z"
     }
   ]
 }
