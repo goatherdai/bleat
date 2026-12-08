@@ -8,13 +8,19 @@
   "issue_type": "task",
   "created_at": "2026-12-08T03:00:32.726968478Z",
   "created_by": "greg",
-  "updated_at": "2026-12-08T03:00:43.875342184Z",
+  "updated_at": "2026-12-08T03:00:51.653430143Z",
   "dependencies": [
     {
       "created_at": "2026-12-08T03:00:43.875341414Z",
       "created_by": "greg",
       "depends_on_id": "bleat-jpxd",
       "type": "blocks"
+    },
+    {
+      "created_at": "2026-12-08T03:00:51.653429873Z",
+      "created_by": "greg",
+      "depends_on_id": "bleat-zb8g",
+      "type": "related"
     }
   ]
 }
