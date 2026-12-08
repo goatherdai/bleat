@@ -373,7 +373,8 @@ D-read adds ONE additive, documented field to list/show envelopes (e.g.
   Acceptance: `BLEAT_DIR` still wins; unregistered repo-id falls back to local
   (no crash); MCP and facade use the same resolution.
 - **P2 — canonical init.** `bleat init` in a git repo generates `repo_id`,
-  clones + registers the canonical store, commits + pushes config.
+  clones + registers the canonical store, commits the config locally (no
+  push — publishing to origin is `bleat sync --push`).
   Acceptance: fresh repo → canonical clone exists + registry entry; re-init is
   idempotent; non-git dir still file-only.
 - **P3 — write redirect + no-dirty tests.** Mutations target canonical; commit
