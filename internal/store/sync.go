@@ -8,14 +8,36 @@ import "encoding/json"
 // stored field.
 const syncMetaKey = "sync"
 
-// SyncState is the bookmark `bleat github push` keeps for one issue: the sha256
-// of the last payload it pushed, when it pushed it, and the remote issue number
-// (when known). The canonical URL lives in the issue's ExternalRef; Number is
-// kept here too so a mirror number survives even if ExternalRef is edited.
+// SyncState is the bookmark `bleat github push` keeps for one issue: the
+// backend/repo identity of the mirror, the remote issue number, the sha256 of
+// the last payload it pushed, when it pushed it, and the last-pushed field
+// snapshot used as the 3-way merge base by two-way sync (M7).
+//
+// The canonical URL lives in the issue's ExternalRef; Number is kept here too
+// so a mirror number survives even if ExternalRef is edited. Old bookmarks
+// with only hash/pushed_at/number still parse (empty Provider/Repo/Base).
 type SyncState struct {
-	Hash     string // sha256 of the last-pushed composed payload ("sha256:<hex>")
-	PushedAt string // RFC3339 UTC of the last successful push
-	Number   int    // remote GitHub issue number, 0 when not yet known
+	Provider string         // remote backend, e.g. "github" (backend-neutral seam)
+	Repo     string         // "owner/name" on that backend
+	Number   int            // remote issue number, 0 when not yet known
+	Hash     string         // sha256 of the last-pushed composed payload ("sha256:<hex>")
+	PushedAt string         // RFC3339 UTC of the last successful push
+	Base     map[string]any // last-pushed bleat field values (3-way merge base, M7/D1)
+}
+
+// SyncBase returns the field snapshot that is the merge base for two-way sync.
+// Only fields that participate in reconciliation are included; empty values are
+// kept so the snapshot is deterministic and comparable.
+func (i *Issue) SyncBase() map[string]any {
+	return map[string]any{
+		"title":               i.Title,
+		"description":         i.Description,
+		"design":              i.Design,
+		"acceptance_criteria": i.Acceptance,
+		"status":              i.Status,
+		"assignee":            i.Assignee,
+		"labels":              append([]string(nil), i.Labels...),
+	}
 }
 
 // GetSync returns the stored GitHub bookmark, if any. A metadata.sync value
@@ -34,10 +56,15 @@ func (i *Issue) GetSync() (SyncState, bool) {
 		return SyncState{}, false
 	}
 	st := SyncState{}
+	st.Provider, _ = m["provider"].(string)
+	st.Repo, _ = m["repo"].(string)
 	st.Hash, _ = m["hash"].(string)
 	st.PushedAt, _ = m["pushed_at"].(string)
 	st.Number = metaInt(m["number"])
-	if st.Hash == "" && st.PushedAt == "" && st.Number == 0 {
+	if b, ok := m["base"].(map[string]any); ok {
+		st.Base = b
+	}
+	if st.Hash == "" && st.PushedAt == "" && st.Number == 0 && st.Provider == "" && st.Repo == "" && st.Base == nil {
 		return SyncState{}, false
 	}
 	return st, true
@@ -52,14 +79,23 @@ func (i *Issue) SetSync(st SyncState) {
 		i.Metadata = Meta{}
 	}
 	m := map[string]any{}
+	if st.Provider != "" {
+		m["provider"] = st.Provider
+	}
+	if st.Repo != "" {
+		m["repo"] = st.Repo
+	}
+	if st.Number != 0 {
+		m["number"] = st.Number
+	}
 	if st.Hash != "" {
 		m["hash"] = st.Hash
 	}
 	if st.PushedAt != "" {
 		m["pushed_at"] = st.PushedAt
 	}
-	if st.Number != 0 {
-		m["number"] = st.Number
+	if len(st.Base) > 0 {
+		m["base"] = st.Base
 	}
 	i.Metadata[syncMetaKey] = m
 }

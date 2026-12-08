@@ -260,7 +260,42 @@ Tool reference and client configuration: `docs/MCP.md`.
 - `--dry-run` must compute its report with the SAME predicate the push applies
   (repo honesty standard: preview-vs-apply parity).
 - Rate-limit aware batching; no webhooks in v1. Phase 2 (pull + 3-way merge against
-  last-synced snapshot, explicit conflict policy) is a separate future design.
+  last-synced snapshot, explicit conflict policy) is M7 below.
+
+## GitHub sync — M7 two-way pull (design settled)
+
+Reverses the v1 non-goal. Pull brings the human GitHub view back into bleat and
+reconciles two-way edits. Designed FIRST (no pull code until this record is
+approved); backend-neutral and facade-first. Separate from the canonical store
+(git-native cross-location) — GitHub is the human↔machine interface only.
+
+### Decision record (all OWNER DECISIONS, 2026-12-07)
+
+| # | Decision | Settled |
+| --- | --- | --- |
+| D1 conflict | Field-level 3-way merge backed by an ADDITIVE synced-base snapshot in `metadata.sync` (last-pushed field values, not just the hash). Only-one-side-changed → take that side; both same → keep; both different → per-field conflict. `hash` stays the change-detection digest; the snapshot is the merge base. | 2026-12-07 |
+| D2 comments | Create-missing reverse: pull creates GitHub comments not yet mirrored, deduped by `<!-- bleat:<comment-id> -->`; bleat-originated comments skipped; author from GitHub login; `created_at` preserved. No comment-edit re-sync either direction. | 2026-12-07 |
+| D3 fields | Round-trip state (open↔closed), title, body↔description/design/acceptance, labels, single assignee (multi→first, lossy). Ignore milestone and bleat-only priority/type; `in_progress`→open (lossy). Deleted/locked/transferred issues skipped with warning. Lossiness pinned in docs. | 2026-12-07 |
+| D4 backend | Generic `Remote` port (list/create/update/add-comment, plan/apply) with a GitHub adapter + fake for tests. Hoist plan/apply into a facade-first sync package so CLI, MCP and embedded yaah share it. No other real backend now; conflict model is backend-neutral. | 2026-12-07 |
+| D5 bookkeeping | After a successful pull apply, advance `metadata.sync` hash + base to the MERGED bleat issue; keep `number`/`pushed_at` as the last successful push facts. Prevents repeated conflict loops. | 2026-12-07 |
+| D6 conflicts on apply | Atomic abort: any field conflict → write NOTHING, emit a conflicts envelope (`id`,`field`,`local`,`remote`,`base`) and exit 1. `--dry-run` uses the SAME predicate. Pull twice = no-op. | 2026-12-07 |
+
+### Identity mapping
+
+`metadata.sync.number` (mirror-owned bookmark) + `external_ref` are the only
+trustworthy GitHub↔bleat identity sources. GitHub-only issues (no counterpart)
+mint new bleat ids via the configured prefix with O_EXCL collision avoidance.
+Never trust a foreign-repo `external_ref` (push already guards this).
+
+### Implementation phases (children of `bleat-lo6d`)
+
+1. `Remote` port + GitHub adapter + fake, facade-first sync package.
+2. Pull plan: identity mapping, field-level 3-way merge, conflict detection,
+   base-snapshot schema addition (additive).
+3. Pull apply: create/update + create-missing comments, bookkeeping advance,
+   atomic abort on conflicts.
+4. `github pull --dry-run` parity + idempotence tests; conflict envelope tests.
+5. Docs: this M7 section, `docs/API.md` pull contract, conflict-policy record.
 
 ## Migration
 
