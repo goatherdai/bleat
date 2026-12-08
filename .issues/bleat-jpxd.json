@@ -1,0 +1,12 @@
+{
+  "id": "bleat-jpxd",
+  "title": "M7/2: pull plan — identity, field-level 3-way merge, conflict detection",
+  "description": "Implement M7 phase 2: pull planning. Identity mapping via metadata.sync.number + external_ref (never a foreign-repo external_ref); GitHub-only issues mint bleat ids with O_EXCL collision avoidance. Add the ADDITIVE metadata.sync.base snapshot (last-pushed field values) so a true field-level 3-way merge is possible; hash stays the change-detection digest. Merge per field: only-one-side-changed -> take it; both same -> keep; both different -> per-field conflict {id,field,local,remote,base}. Core fields only: state (open<->closed), title, body<->description/design/acceptance, labels, single assignee (multi->first, lossy); ignore milestone and bleat priority/type; in_progress->open. Deleted/locked/transferred GitHub issues skipped with warning. Comments: create-missing reverse via the existing marker; author from GitHub login. Build the plan without any writes.",
+  "acceptance_criteria": "Pull plan is deterministic and write-free; unit tests cover identity mapping, field merge (clean + conflict cases), lossy mappings, comment dedup, and base-snapshot round-trip; additive schema only (no envelope drift for existing verbs).",
+  "status": "open",
+  "priority": 2,
+  "issue_type": "task",
+  "created_at": "2026-12-08T03:00:32.695456742Z",
+  "created_by": "greg",
+  "updated_at": "2026-12-08T03:00:32.695456742Z"
+}
