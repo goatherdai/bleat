@@ -1,0 +1,12 @@
+{
+  "id": "bleat-me5n",
+  "title": "Nested issues repo: sync the canonical store as its own git repository",
+  "description": "Design settled 2026-12-16 (docs/ISSUES-REPO.md, D1-D9): bleat's canonical issue store becomes its own git repository, materialized as a nested checkout at .issues/ inside the code repo, with a committed pointer (.issues.json) and its own remote. bleat sync pushes/pulls the issues repo; git push pushes code - independent. No gitlink/submodule, no repo_id, no ~/.bleat registry, D-read retired. Supersedes bf4z/bleat-4xuo and the M8 canonical-store section of docs/DESIGN.md. Children N0-N4.",
+  "status": "open",
+  "priority": 2,
+  "issue_type": "epic",
+  "created_at": "2026-12-16T18:15:33.400775000Z",
+  "created_by": "greg",
+  "updated_at": "2026-12-16T18:15:33.400775000Z",
+  "labels": ["nested-issues-repo"]
+}
