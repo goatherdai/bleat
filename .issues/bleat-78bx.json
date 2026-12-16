@@ -1,0 +1,12 @@
+{
+  "id": "bleat-78bx",
+  "title": "N0: .issues.json pointer + nested store materialization (separate git dir) + doctor checks",
+  "description": "Pointer + materialization. Read/write .issues.json = {remote: <url>} at the code-repo root. bleat init --remote <url> writes it, adds .issues/ to the code repo .gitignore, materializes git clone --separate-git-dir=~/.bleat/stores/<hash>/git <url> .issues (hash = sha256(normalized remote URL + abs main-worktree path)), falls back to git init + origin when the remote is unreachable, inherits user.name/user.email from the code repo, is idempotent, and refuses to auto-convert a legacy tracked .issues/. Discovery: BLEAT_DIR wins, then walk-up for .issues/config.json, then linked-worktree fallback via --git-common-dir to the main worktree .issues/; nested mode with no checkout exits with the init hint. doctor checks: pointer present, .issues/ ignored in parent, materialized, origin matches pointer, main branch / not detached, ahead/behind. No behavior change without a pointer. Acceptance: fresh clone + bleat init materializes; git clean -fdx in the code repo is recovered by bleat init; linked worktree reads resolve to the main store; unit + e2e tests.",
+  "status": "open",
+  "priority": 1,
+  "issue_type": "task",
+  "created_at": "2026-12-16T18:15:42.793467000Z",
+  "created_by": "greg",
+  "updated_at": "2026-12-16T18:15:42.793467000Z",
+  "labels": ["nested-issues-repo"]
+}
