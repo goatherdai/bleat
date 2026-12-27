@@ -199,9 +199,23 @@ func (s *Store) ExportJSONL(w io.Writer) (int, error) {
 	return s.s.ExportJSONL(w)
 }
 
-// Doctor validates the database and returns its integrity report.
+// Doctor validates the database and returns its integrity report. In nested
+// mode the git-level checks (pointer, ignore line, checkout, origin, branch,
+// ahead/behind) are appended to the plain store checks.
 func (s *Store) Doctor() (*DoctorReport, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	return s.s.Doctor()
+	rep, err := s.s.Doctor()
+	if err != nil {
+		return nil, err
+	}
+	if mode, _ := DetectMode(s.Dir()); mode == ModeNested {
+		checks, err := NestedChecks(s.Dir())
+		if err != nil {
+			return nil, err
+		}
+		rep.Checks = append(rep.Checks, checks...)
+		rep.Healthy = rep.Failed() == 0
+	}
+	return rep, nil
 }

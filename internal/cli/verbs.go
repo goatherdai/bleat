@@ -8,13 +8,29 @@ import (
 	"time"
 
 	"github.com/goatherdai/bleat"
+	"github.com/goatherdai/bleat/internal/git"
 	"github.com/goatherdai/bleat/internal/store"
 )
 
 func (e *Env) cmdInit(f *flags, operands []string) int {
+	remote := f.last("remote")
+	// Nested mode: --remote creates it; an existing pointer makes plain
+	// `bleat init` (re)materialize the issues repo checkout.
+	nested := remote != ""
+	repoRoot := ""
+	if e.Cwd != "" {
+		repoRoot = git.MainWorktree(e.Cwd)
+	}
+	if !nested && repoRoot != "" && store.PointerExists(repoRoot) {
+		nested = true
+	}
+	if nested && f.truthy("canonical") {
+		return e.usagef("--remote/--canonical are different store modes; pass one")
+	}
+
 	dir := f.last("dir")
-	if dir == "" {
-		dir = store.DefaultDir(e.Cwd)
+	if nested && dir != "" {
+		return e.usagef("--dir is not valid in nested mode (the store materializes at the code repo root)")
 	}
 	prefix := f.last("prefix")
 	if prefix == "" && len(operands) > 0 {
@@ -24,9 +40,18 @@ func (e *Env) cmdInit(f *flags, operands []string) int {
 
 	var st *bleat.Store
 	var err error
-	if f.truthy("canonical") {
+	switch {
+	case nested:
+		st, err = bleat.InitNested(e.Cwd, remote, prefix, trackMemories)
+	case f.truthy("canonical"):
+		if dir == "" {
+			dir = store.DefaultDir(e.Cwd)
+		}
 		st, err = bleat.InitCanonical(dir, prefix, trackMemories)
-	} else {
+	default:
+		if dir == "" {
+			dir = store.DefaultDir(e.Cwd)
+		}
 		st, err = bleat.InitWith(dir, prefix, trackMemories)
 	}
 	if err != nil {
@@ -45,8 +70,25 @@ func (e *Env) cmdInit(f *flags, operands []string) int {
 			st.Dir(), cfg.Prefix, cfg.RepoID)
 		return 0
 	}
+	if nested {
+		fmt.Fprintf(e.Stdout, "Initialized nested bleat store at %s (prefix: %s, remote: %s)\n",
+			st.Dir(), cfg.Prefix, pointerRemoteOr(e.Cwd, "(unset)"))
+		return 0
+	}
 	fmt.Fprintf(e.Stdout, "Initialized bleat store at %s (prefix: %s)\n", st.Dir(), cfg.Prefix)
 	return 0
+}
+
+// pointerRemoteOr reads the nested pointer's remote for init's success text.
+func pointerRemoteOr(cwd, fallback string) string {
+	repoRoot := git.MainWorktree(cwd)
+	if repoRoot == "" {
+		return fallback
+	}
+	if p, err := store.ReadPointer(repoRoot); err == nil && p.Remote != "" {
+		return p.Remote
+	}
+	return fallback
 }
 
 func (e *Env) cmdCreate(f *flags, operands []string) int {

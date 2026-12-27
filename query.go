@@ -74,11 +74,13 @@ func StateChangeIssues(ix *Index, ids []string) []*Issue {
 }
 
 // WhereInfo is the assembled `bleat where` result: the store directory, its
-// prefix and the issue count. Render it with WhereJSON.
+// prefix, the issue count and the store mode (nested | legacy | file-only).
+// Render it with WhereJSON.
 type WhereInfo struct {
 	Path       string
 	Prefix     string
 	IssueCount int
+	Mode       StoreMode
 }
 
 // Where assembles the where result from Config and a full scan, the
@@ -94,5 +96,6 @@ func (s *Store) Where() (WhereInfo, error) {
 	if err != nil {
 		return WhereInfo{}, err
 	}
-	return WhereInfo{Path: s.Dir(), Prefix: cfg.Prefix, IssueCount: len(all)}, nil
+	mode, _ := DetectMode(s.Dir())
+	return WhereInfo{Path: s.Dir(), Prefix: cfg.Prefix, IssueCount: len(all), Mode: mode}, nil
 }

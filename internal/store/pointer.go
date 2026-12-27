@@ -1,0 +1,90 @@
+package store
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+)
+
+// PointerName is the committed code-repo file that names the issues repo's
+// remote: .issues.json = {"remote": "<url>"}. Its presence at a repo root is
+// the switch into nested mode (docs/ISSUES-REPO.md D2): .issues/ is then a
+// checkout of its OWN repository, ignored by the code repo.
+const PointerName = ".issues.json"
+
+// Pointer is the one-line pointer file at the code-repo root.
+type Pointer struct {
+	Remote string `json:"remote"`
+}
+
+// ReadPointer reads the pointer at repoRoot. A missing file is os.ErrNotExist,
+// not a valid empty Pointer — callers must distinguish "no nested mode" from
+// "nested mode with remote X".
+func ReadPointer(repoRoot string) (*Pointer, error) {
+	b, err := os.ReadFile(filepath.Join(repoRoot, PointerName))
+	if err != nil {
+		return nil, err
+	}
+	p := &Pointer{}
+	if err := json.Unmarshal(b, p); err != nil {
+		return nil, fmt.Errorf("%s: %w", PointerName, err)
+	}
+	return p, nil
+}
+
+// WritePointer atomically writes the pointer at repoRoot. Only the remote is
+// stored; identity IS the remote URL (D3).
+func WritePointer(repoRoot string, p *Pointer) error {
+	b, err := json.MarshalIndent(p, "", "  ")
+	if err != nil {
+		return err
+	}
+	b = append(b, '\n')
+	return writeFileAtomic(filepath.Join(repoRoot, PointerName), b)
+}
+
+// PointerExists reports whether repoRoot carries a pointer file, whatever its
+// contents (a malformed pointer still switches mode; doctor reports it).
+func PointerExists(repoRoot string) bool {
+	_, err := os.Stat(filepath.Join(repoRoot, PointerName))
+	return err == nil
+}
+
+// StoresRoot is the user-level home of nested issues-repo git dirs:
+// ~/.bleat/stores (BLEAT_HOME overrides ~ for tests). Each checkout's git
+// dir lives at <StoresRoot>/<hash>/git so it survives `git clean -fdx` and
+// code-repo checkouts (docs/ISSUES-REPO.md topology).
+func StoresRoot() (string, error) {
+	home, err := bleatHome()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(home, ".bleat", "stores"), nil
+}
+
+// EnsureGitignoreLine adds line to repoRoot/.gitignore when no existing line
+// already ignores that path, creating the .gitignore when absent. It returns
+// true when the file changed. Nested init uses it for ".issues/" so the
+// checkout stays invisible to the code repo (D2) without clobbering a
+// hand-maintained .gitignore.
+func EnsureGitignoreLine(repoRoot, line string) (bool, error) {
+	path := filepath.Join(repoRoot, ".gitignore")
+	data, err := os.ReadFile(path)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return false, err
+	}
+	for _, l := range strings.Split(string(data), "\n") {
+		if strings.TrimSpace(l) == line || strings.TrimSpace(strings.TrimSuffix(l, "/")) == strings.TrimSpace(line) {
+			return false, nil
+		}
+	}
+	out := data
+	if len(out) > 0 && !strings.HasSuffix(string(out), "\n") {
+		out = append(out, '\n')
+	}
+	out = append(out, []byte(line+"\n")...)
+	return true, writeFileAtomic(path, out)
+}

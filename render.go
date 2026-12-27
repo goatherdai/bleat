@@ -51,8 +51,8 @@ func InitJSON(path, prefix string, trackMemories bool) string {
 }
 
 // WhereJSON renders the where result.
-func WhereJSON(path, prefix string, issueCount int) string {
-	return store.WhereJSON(path, prefix, issueCount)
+func WhereJSON(path, prefix string, issueCount int, mode string) string {
+	return store.WhereJSON(path, prefix, issueCount, mode)
 }
 
 // ImportJSON renders the import result.

@@ -82,7 +82,7 @@ func TestRenderParityWithStore(t *testing.T) {
 		{"CommentJSON", bleat.CommentJSON("bt-x1", comment), store.CommentJSON("bt-x1", comment)},
 		{"CommentsJSON", bleat.CommentsJSON("bt-x1", ix.Issues[0].Comments), store.CommentsJSON("bt-x1", ix.Issues[0].Comments)},
 		{"InitJSON", bleat.InitJSON(s.Dir(), "bt", false), store.InitJSON(s.Dir(), "bt", false)},
-		{"WhereJSON", bleat.WhereJSON(s.Dir(), "bt", len(ix.Issues)), store.WhereJSON(s.Dir(), "bt", len(ix.Issues))},
+		{"WhereJSON", bleat.WhereJSON(s.Dir(), "bt", len(ix.Issues), "file-only"), store.WhereJSON(s.Dir(), "bt", len(ix.Issues), "file-only")},
 		{"ImportJSON", bleat.ImportJSON(2, 0), store.ImportJSON(2, 0)},
 		{"ImportDryRunJSON", bleat.ImportDryRunJSON(plan), store.ImportDryRunJSON(plan)},
 		{"StatsJSON", bleat.StatsJSON(ix.ComputeStats()), store.StatsJSON(storeIx.ComputeStats())},

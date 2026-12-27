@@ -65,6 +65,7 @@ const (
 	ConfigName      = store.ConfigName
 	MemoriesDirName = store.MemoriesDirName
 	GitignoreName   = store.GitignoreName
+	PointerName     = store.PointerName
 )
 
 // Errors are the SAME values the store returns, so errors.Is works across the

@@ -120,13 +120,13 @@ func registerMiscTools(s *Server) {
 			return bleat.ForgetResultJSON(deleted, key), nil
 		})
 
-	add(s, "where", "Locate the store. Returns {path,prefix,issue_count}.",
+	add(s, "where", "Locate the store. Returns {path,prefix,issue_count,mode}.",
 		func(st *bleat.Store, _ emptyIn) (string, error) {
 			w, err := st.Where()
 			if err != nil {
 				return "", err
 			}
-			return bleat.WhereJSON(w.Path, w.Prefix, w.IssueCount), nil
+			return bleat.WhereJSON(w.Path, w.Prefix, w.IssueCount, string(w.Mode)), nil
 		})
 
 	// doctor mirrors the CLI's exit semantics: an unhealthy report is a

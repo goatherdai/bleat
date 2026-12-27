@@ -186,12 +186,15 @@ func InitJSON(path, prefix string, trackMemories bool) string {
 	return renderObject(o, false, 0)
 }
 
-// WhereJSON renders the where result.
-func WhereJSON(path, prefix string, issueCount int) string {
+// WhereJSON renders the where result. mode names the store's relation to
+// its code repo: nested | legacy | file-only (additive documented field,
+// docs/API.md).
+func WhereJSON(path, prefix string, issueCount int, mode string) string {
 	var o []kv
+	o = addKV(o, "issue_count", jsonInt(issueCount), true)
+	o = addKV(o, "mode", jsonStr(mode), true)
 	o = addKV(o, "path", jsonStr(path), true)
 	o = addKV(o, "prefix", jsonStr(prefix), true)
-	o = addKV(o, "issue_count", jsonInt(issueCount), true)
 	sortKV(o)
 	return renderObject(o, false, 0)
 }

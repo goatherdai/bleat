@@ -39,10 +39,12 @@ type Store struct {
 	s  *store.Store
 }
 
-// Discover locates an existing store by walking up from start; BLEAT_DIR names
-// the directory directly. It returns ErrNotInitialized when no store is found.
+// Discover locates an existing store: BLEAT_DIR names it directly, otherwise
+// walk up from start; when the walk finds nothing, a linked worktree resolves
+// to its MAIN worktree's .issues/ (nested mode keeps one shared store,
+// branch-independent). It returns ErrNotInitialized when no store is found.
 func Discover(start string) (*Store, error) {
-	s, err := store.Discover(start)
+	s, err := Resolve(start)
 	if err != nil {
 		return nil, err
 	}

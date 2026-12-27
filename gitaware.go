@@ -26,6 +26,14 @@ func (s *Store) commitWrite(message string) error {
 // internal/store directly). A store outside a git working tree is file-only
 // and skips the commit.
 func Commit(dir, message string) error {
+	return CommitPaths(dir, []string{"."}, message)
+}
+
+// CommitPaths stages ONLY paths (relative to dir) and commits once — nested
+// init's code-repo side (pointer + .gitignore) and any future scoped commit
+// use it so unrelated files can never enter a bleat commit. A dir outside a
+// git working tree skips the commit (file-only).
+func CommitPaths(dir string, paths []string, message string) error {
 	if !git.IsRepo(dir) {
 		return nil
 	}
@@ -33,9 +41,7 @@ func Commit(dir, message string) error {
 	if err != nil {
 		return err
 	}
-	// git runs with cwd = the .issues dir, so "." is exactly .issues/ from
-	// the repository root's perspective (and cannot escape into code files).
-	_, err = seamGit.CommitPaths(dir, []string{"."}, message, author)
+	_, err = seamGit.CommitPaths(dir, paths, message, author)
 	return err
 }
 

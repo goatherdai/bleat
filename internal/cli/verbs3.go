@@ -127,11 +127,21 @@ func (e *Env) cmdForget(f *flags, operands []string) int {
 	return 0
 }
 
-// cmdDoctor: exit 1 only when a check FAILS; warnings pass.
+// cmdDoctor: exit 1 only when a check FAILS; warnings pass. Nested mode
+// appends the git-level checks (pointer, ignore, checkout, origin, branch,
+// sync status) to the plain store checks.
 func (e *Env) cmdDoctor(f *flags) int {
 	rep, err := e.Store.Doctor()
 	if err != nil {
 		return e.fail(err)
+	}
+	if mode, _ := bleat.DetectMode(e.Store.Dir); mode == bleat.ModeNested {
+		checks, err := bleat.NestedChecks(e.Store.Dir)
+		if err != nil {
+			return e.fail(err)
+		}
+		rep.Checks = append(rep.Checks, checks...)
+		rep.Healthy = rep.Failed() == 0
 	}
 	code := 0
 	if !rep.Healthy {

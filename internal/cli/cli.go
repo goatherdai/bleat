@@ -184,7 +184,7 @@ func Run(args []string, env *Env) int {
 		return 2
 	}
 	if cmd.needsStore {
-		st, err := store.Discover(env.Cwd)
+		st, err := bleat.Resolve(env.Cwd)
 		if err != nil {
 			if errors.Is(err, store.ErrNotInitialized) {
 				return env.notInitialized()
@@ -237,6 +237,7 @@ func (e *Env) usage() {
 	fmt.Fprintln(e.Stderr, "bleat — a git-native issue tracker")
 	fmt.Fprintln(e.Stderr, "")
 	fmt.Fprintln(e.Stderr, "  init --prefix=<p>                    create .issues/")
+	fmt.Fprintln(e.Stderr, "  init --remote=<url>                  nested issues repo: write the pointer + materialize")
 	fmt.Fprintln(e.Stderr, "  create <title> [flags]               new issue")
 	fmt.Fprintln(e.Stderr, "  show|comments <id>...                read issues")
 	fmt.Fprintln(e.Stderr, "  list|ready|blocked [filters]         query issues")
@@ -329,7 +330,7 @@ func (e *Env) index() (*store.Index, bool) {
 func (e *Env) printJSON(s string) { fmt.Fprintln(e.Stdout, s) }
 
 func (e *Env) cmdWhere() int {
-	st, err := store.Discover(e.Cwd)
+	st, err := bleat.Resolve(e.Cwd)
 	if err != nil {
 		if errors.Is(err, store.ErrNotInitialized) {
 			return e.notInitialized()
@@ -344,11 +345,12 @@ func (e *Env) cmdWhere() int {
 	if err != nil {
 		return e.fail(err)
 	}
+	mode, _ := bleat.DetectMode(st.Dir)
 	if e.json {
-		e.printJSON(store.WhereJSON(st.Dir, cfg.Prefix, len(issues)))
+		e.printJSON(store.WhereJSON(st.Dir, cfg.Prefix, len(issues), string(mode)))
 		return 0
 	}
-	fmt.Fprintf(e.Stdout, "bleat store: %s (prefix: %s, %d issue(s))\n", st.Dir, cfg.Prefix, len(issues))
+	fmt.Fprintf(e.Stdout, "bleat store: %s (prefix: %s, %d issue(s), mode: %s)\n", st.Dir, cfg.Prefix, len(issues), mode)
 	return 0
 }
 
