@@ -2,12 +2,14 @@
   "id": "bleat-ppn0",
   "title": "N2: retire D-read merge, location/needs_sync, repo_id and the ~/.bleat registry",
   "description": "Retire D-read and the registry. Remove location/needs_sync from list/show envelopes (update docs/API.md), the local/canonical merge, repo_id/EnsureRepoID from .issues/config.json, the ~/.bleat/config.json registry + RepoEntry (internal/store/registry.go), and InitCanonical/setupCanonical/materializeClone/inheritIdentity as canonical-store code (replaced by N0), plus their tests. Sync status surface becomes bleat sync --dry-run. Acceptance: full test suite green; no registry/repo_id references remain in non-test code; API.md documents the removed fields.",
-  "status": "open",
+  "status": "in_progress",
   "priority": 2,
   "issue_type": "task",
+  "assignee": "greg",
   "created_at": "2026-12-16T18:15:42.903565000Z",
   "created_by": "greg",
-  "updated_at": "2026-12-16T18:15:43.095151000Z",
+  "updated_at": "2026-12-27T22:01:00.885637000Z",
+  "started_at": "2026-12-27T22:01:00.885637000Z",
   "labels": ["nested-issues-repo"],
   "dependencies": [
     {
