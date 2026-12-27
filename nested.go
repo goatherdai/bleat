@@ -237,6 +237,19 @@ func InitNested(cwd, remote, prefix string, trackMemories bool) (*Store, error) 
 	if err != nil {
 		return nil, err
 	}
+	// D7: the issues repo carries a generated README (what it is, the
+	// format, how to bootstrap). Written only when absent — never over a
+	// hand-tuned one — and it rides the init commit.
+	readme := filepath.Join(issuesDir, "README.md")
+	if _, err := os.Stat(readme); os.IsNotExist(err) {
+		cfg, err := s.Config()
+		if err != nil {
+			return nil, err
+		}
+		if err := os.WriteFile(readme, store.IssuesREADME(cfg.Prefix), 0o644); err != nil {
+			return nil, err
+		}
+	}
 	st := &Store{s: s}
 	if err := Commit(issuesDir, "bleat: init"); err != nil {
 		return nil, err

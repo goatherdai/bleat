@@ -1,6 +1,6 @@
 ---
 name: bleat
-description: Use for issue tracking in repositories managed by bleat (a .issues/ directory exists). Bleat is a distinct git-native tracker — NOT beads/bd; the two coexist. Covers ready/claim/close workflow, the JSON contract, and exit codes.
+description: Use for issue tracking in repositories managed by bleat (a .issues/ directory or a committed .issues.json pointer exists). Bleat is a distinct git-native tracker — NOT beads/bd; the two coexist. Covers ready/claim/close workflow, nested-issues-repo sync, the JSON contract, and exit codes.
 ---
 
 # bleat — git-native issue tracker
@@ -8,6 +8,13 @@ description: Use for issue tracking in repositories managed by bleat (a .issues/
 Bleat stores issues as git-tracked files (`.issues/<id>.json`), one per issue.
 No server, no database. Derived state (blocked/ready/counts) is computed on
 read. The full contract is `docs/API.md` in the bleat repo.
+
+Two layouts: **file-only / legacy in-repo** (`.issues/` rides the code repo's
+git) and **nested** — `.issues/` is a checkout of its OWN git repository,
+named by the committed code-repo pointer `.issues.json` = `{"remote": "<url>"}`;
+the issues repo's git dir lives under `~/.bleat/stores/` so it survives hard
+cleans. `bleat where --json` reports the mode (`nested` | `legacy` |
+`file-only`).
 
 **Bleat is not bd.** Do not run `bd` commands against a bleat store or vice
 versa. They coexist: beads uses `.beads/`, bleat uses `.issues/`. Check which
@@ -31,6 +38,10 @@ bleat search "query" --json # title+id substring, all statuses, default 50 silen
 bleat stats --json
 bleat doctor --json         # store integrity; exit 1 only on fail
 bleat github push --dry-run --repo o/n --json   # preview GitHub mirror (same plan apply runs)
+bleat init --remote <url>   # nested mode: write pointer + materialize .issues/
+bleat init                  # re-materialize a pointer-only checkout (fresh clone, clean -fdx)
+bleat sync --push           # publish the issues repo (nested mode; git push publishes code)
+bleat where --json          # store path + mode (nested | legacy | file-only)
 bleat prime                 # workflow context block
 ```
 
@@ -39,8 +50,12 @@ bleat prime                 # workflow context block
 1. `bleat ready --json` → pick work.
 2. `bleat update <id> --claim --json` before starting (one atomic write).
 3. Do the work; `bleat comment <id> "..."` for a durable trail.
-4. `bleat close <id> --reason "..."` when done; file new beads/issues for
+4. `bleat close <id> --reason "..."` when done; file new issues for
    follow-ups instead of leaving silent TODOs.
+5. Nested mode: `bleat sync --push` publishes issues; `git push` publishes
+   code — independent, each under its own authority. A fresh clone
+   bootstraps with `bleat init` (or any `bleat sync`, which also
+   materializes).
 
 ## JSON contract (one schema everywhere)
 
@@ -70,8 +85,12 @@ bleat prime                 # workflow context block
 - `--limit`: negative/non-numeric → exit 2; `0` = unlimited.
 - Memories (`bleat remember/recall/memories/forget`) are gitignored by
   default (`.issues/.gitignore`); `track_memories` config opts in.
-- Issues ride git: commit `.issues/` changes with your work; cross-machine
-  races resolve via normal git pull/rebase — file-per-issue keeps merges small.
+- Legacy/file-only: commit `.issues/` changes with your work; races resolve
+  via normal git pull/rebase — file-per-issue keeps merges small. Nested:
+  every mutation already commits INSIDE `.issues/` (commit-per-mutation,
+  scoped); the code repo stays clean — publish with `bleat sync --push`,
+  never by committing `.issues/` in the code repo. Conflicting pulls abort
+  losslessly (resolve deliberately, then retry).
 - Migration from beads is ONE-TIME and input-only: `bleat import <bd-export.jsonl>`
   (use a full `bd export --all`, never the lossy passive file). See
   `docs/MIGRATION.md`.

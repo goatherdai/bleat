@@ -98,3 +98,47 @@ func EnsureGitignoreLine(repoRoot, line string) (bool, error) {
 	out = append(out, []byte(line+"\n")...)
 	return true, writeFileAtomic(path, out)
 }
+
+// IssuesREADME is the README init generates at the root of a nested issues
+// repo (D7): what the repository is, the format, and how a fresh checkout
+// bootstraps. It is written only when absent — a hand-tuned README is never
+// overwritten.
+func IssuesREADME(prefix string) []byte {
+	bt := "`"
+	lines := []string{
+		"# " + prefix + " issues",
+		"",
+		"This repository IS a [bleat](https://github.com/goatherdai/bleat) issue",
+		"tracker. It is checked out at " + bt + ".issues/" + bt + " inside the code repository, which",
+		"commits only the one-line pointer " + bt + ".issues.json" + bt + " naming this remote — code",
+		"history and issue history never mix.",
+		"",
+		"## Format",
+		"",
+		"One JSON file per issue (" + prefix + "-<suffix>.json), plus " + bt + "config.json" + bt,
+		"(holding the prefix). Files are the single source of truth; every derived",
+		"value — blocked, ready, counts — is computed on read. The JSON contract:",
+		"docs/API.md in the bleat repo.",
+		"",
+		"## Workflow",
+		"",
+		"```bash",
+		"bleat init          # materialize .issues/ from the pointer (fresh clone)",
+		"bleat ready         # available work; bleat show <id> for one issue",
+		"bleat create --title \"...\"",
+		"bleat update <id> --claim",
+		"bleat close <id> --reason \"...\"",
+		"bleat sync --push   # publish issues (git push publishes code; independent)",
+		"bleat doctor        # store integrity + nested checkout checks",
+		"```",
+		"",
+		"Every issue mutation commits in THIS repository (commit-per-mutation, on",
+		"main). " + bt + "bleat sync --push" + bt + " publishes them; " + bt + "git push" + bt + " in the code",
+		"repo publishes code — the two are independent, each under its own authority.",
+		"",
+		"If " + bt + ".issues/" + bt + " ever disappears (a hard clean, a fresh clone), " + bt + "bleat init" + bt,
+		"restores it from this remote.",
+		"",
+	}
+	return []byte(strings.Join(lines, "\n"))
+}

@@ -596,3 +596,41 @@ func TestSyncPullConflictAbortsLosslessly(t *testing.T) {
 		t.Fatalf("issues repo dirty after aborted push: %q", out)
 	}
 }
+
+func TestInitNestedGeneratesREADME(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("BLEAT_HOME", home)
+	root := t.TempDir()
+	remote := seedIssuesRemote(t, root)
+	repo := gitRepo(t)
+
+	st, err := InitNested(repo, remote, "bt", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	readme := filepath.Join(st.Dir(), "README.md")
+	b, err := os.ReadFile(readme)
+	if err != nil {
+		t.Fatal("init did not generate the issues-repo README")
+	}
+	for _, want := range []string{"# bt issues", "bleat sync --push", "One JSON file per issue"} {
+		if !strings.Contains(string(b), want) {
+			t.Fatalf("README missing %q:\n%s", want, b)
+		}
+	}
+	// The README rides the init commit (or the store's history).
+	if out := gitOut(t, st.Dir(), "log", "--oneline"); !strings.Contains(out, "bleat") {
+		t.Fatalf("issues log = %q", out)
+	}
+	// A hand-tuned README survives re-init (written only when absent).
+	custom := []byte("# hand tuned\n")
+	if err := os.WriteFile(readme, custom, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := InitNested(repo, "", "", false); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := os.ReadFile(readme); string(got) != string(custom) {
+		t.Fatal("re-init overwrote a hand-tuned README")
+	}
+}
