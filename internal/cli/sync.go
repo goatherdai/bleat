@@ -50,15 +50,9 @@ func (e *Env) cmdSync(f *flags, operands []string) int {
 		e.Store = st
 	}
 
-	// Canonical mode: sync the canonical clone, not the local checkout (writes
-	// commit there, so the local repo has nothing to publish). Nested mode
-	// resolves to the .issues checkout itself — its own git repository — so
-	// sync touches ONLY the issues repo, never the code repo.
-	ws, err := e.Store.WriteStore()
-	if err != nil {
-		return e.fail(err)
-	}
-	res, err := bleat.Sync(ws.Dir, direction, f.last("remote"), f.truthy("dry-run"))
+	// Nested mode resolves to the .issues checkout itself — its own git
+	// repository — so sync touches ONLY the issues repo, never the code repo.
+	res, err := bleat.Sync(e.Store.Dir, direction, f.last("remote"), f.truthy("dry-run"))
 	if err != nil {
 		return e.fail(err)
 	}

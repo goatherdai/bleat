@@ -281,16 +281,9 @@ func (e *Env) usagef(format string, a ...any) int {
 	return 2
 }
 
-// load fetches one issue or reports the not-found error. It reads from the
-// write target (canonical when managed) so write compositions see authoritative
-// content.
+// load fetches one issue or reports the not-found error.
 func (e *Env) load(id string) (*store.Issue, bool) {
-	ws, err := e.Store.WriteStore()
-	if err != nil {
-		e.fail(err)
-		return nil, false
-	}
-	i, err := ws.Load(id)
+	i, err := e.Store.Load(id)
 	if err != nil {
 		e.fail(err)
 		return nil, false
@@ -298,23 +291,11 @@ func (e *Env) load(id string) (*store.Issue, bool) {
 	return i, true
 }
 
-// exists reports whether id has a file in the write target.
-func (e *Env) exists(id string) bool {
-	ws, err := e.Store.WriteStore()
-	if err != nil {
-		return false
-	}
-	return ws.Exists(id)
-}
+// exists reports whether id has a file.
+func (e *Env) exists(id string) bool { return e.Store.Exists(id) }
 
-// path returns the file that holds id in the write target (used by rollback).
-func (e *Env) path(id string) string {
-	ws, err := e.Store.WriteStore()
-	if err != nil {
-		return e.Store.Path(id)
-	}
-	return ws.Path(id)
-}
+// path returns the file that holds id (used by rollback).
+func (e *Env) path(id string) string { return e.Store.Path(id) }
 
 // index loads the whole database and derives the read-time index (merging the
 // canonical store when this store is canonical-managed).

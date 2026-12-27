@@ -24,10 +24,6 @@ func (e *Env) cmdInit(f *flags, operands []string) int {
 	if !nested && repoRoot != "" && store.PointerExists(repoRoot) {
 		nested = true
 	}
-	if nested && f.truthy("canonical") {
-		return e.usagef("--remote/--canonical are different store modes; pass one")
-	}
-
 	dir := f.last("dir")
 	if nested && dir != "" {
 		return e.usagef("--dir is not valid in nested mode (the store materializes at the code repo root)")
@@ -40,15 +36,9 @@ func (e *Env) cmdInit(f *flags, operands []string) int {
 
 	var st *bleat.Store
 	var err error
-	switch {
-	case nested:
+	if nested {
 		st, err = bleat.InitNested(e.Cwd, remote, prefix, trackMemories)
-	case f.truthy("canonical"):
-		if dir == "" {
-			dir = store.DefaultDir(e.Cwd)
-		}
-		st, err = bleat.InitCanonical(dir, prefix, trackMemories)
-	default:
+	} else {
 		if dir == "" {
 			dir = store.DefaultDir(e.Cwd)
 		}
@@ -63,11 +53,6 @@ func (e *Env) cmdInit(f *flags, operands []string) int {
 	}
 	if e.json {
 		e.printJSON(store.InitJSON(st.Dir(), cfg.Prefix, cfg.TrackMemories))
-		return 0
-	}
-	if cfg.RepoID != "" {
-		fmt.Fprintf(e.Stdout, "Initialized canonical bleat store at %s (prefix: %s, repo-id: %s)\n",
-			st.Dir(), cfg.Prefix, cfg.RepoID)
 		return 0
 	}
 	if nested {

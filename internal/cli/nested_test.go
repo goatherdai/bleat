@@ -353,3 +353,28 @@ func nestedGitClone(t *testing.T, root, src, name string) string {
 	}
 	return dst
 }
+
+func TestCanonicalModeRetired(t *testing.T) {
+	// N2 (bleat-ppn0): the canonical store (--canonical, repo_id, registry,
+	// D-read provenance) is gone, superseded by the nested issues repo.
+	h := newHarness(t)
+	h.nestedRepo(t)
+	if code := h.run("init", "--canonical"); code != 2 {
+		t.Fatalf("--canonical exit %d, want 2 (unknown flag)", code)
+	}
+	if code := h.run("init", "--prefix", "bt", "--canonical"); code != 2 {
+		t.Fatalf("--canonical with prefix exit %d, want 2", code)
+	}
+
+	// A legacy config.json still carrying repo_id loads (unknown fields are
+	// ignored) and a re-init drops the retired field.
+	h.mustRun(t, "init", "--prefix", "bt")
+	cfgPath := filepath.Join(h.env.Cwd, ".issues", "config.json")
+	if err := os.WriteFile(cfgPath, []byte("{\"prefix\":\"bt\",\"repo_id\":\"legacy-uuid\"}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	h.mustRun(t, "init") // re-init: the store still loads (unknown field ignored)
+	if b, err := os.ReadFile(cfgPath); err != nil || strings.Contains(string(b), "repo_id") {
+		t.Fatalf("repo_id survived re-init: %s (%v)", b, err)
+	}
+}

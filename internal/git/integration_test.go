@@ -63,7 +63,7 @@ func readFile(t *testing.T, path string) string {
 	return string(b)
 }
 
-// seedRemote creates a bare remote plus a canonical clone whose first commit
+// seedRemote creates a bare remote plus a first clone whose first commit
 // carries .issues/config.json. It returns the file:// URL and clone path.
 func seedRemote(t *testing.T, g Git, root string) (string, string) {
 	t.Helper()
@@ -77,7 +77,7 @@ func seedRemote(t *testing.T, g Git, root string) (string, string) {
 		t.Fatal(err)
 	}
 	writeFile(t, filepath.Join(canonical, ".issues", "config.json"),
-		"{\"prefix\":\"tst\",\"repo_id\":\"uuid-1\"}\n")
+		"{\"prefix\":\"tst\"}\n")
 	if sha, err := g.CommitAll(canonical, "init: config", bot); err != nil || sha == "" {
 		t.Fatalf("init commit sha=%q err=%v", sha, err)
 	}

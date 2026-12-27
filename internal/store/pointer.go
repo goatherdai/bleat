@@ -53,6 +53,16 @@ func PointerExists(repoRoot string) bool {
 	return err == nil
 }
 
+// bleatHome is the base directory for bleat's user-level files. BLEAT_HOME
+// overrides the OS home dir (test seam; see BLEAT_GITHUB_API_BASE for the same
+// pattern). Defaults to ~ so nested git dirs live at ~/.bleat/stores.
+func bleatHome() (string, error) {
+	if v := strings.TrimSpace(os.Getenv("BLEAT_HOME")); v != "" {
+		return v, nil
+	}
+	return os.UserHomeDir()
+}
+
 // StoresRoot is the user-level home of nested issues-repo git dirs:
 // ~/.bleat/stores (BLEAT_HOME overrides ~ for tests). Each checkout's git
 // dir lives at <StoresRoot>/<hash>/git so it survives `git clean -fdx` and

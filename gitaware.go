@@ -15,11 +15,7 @@ var seamGit git.Git = git.ExecGit{}
 // A store outside a git working tree skips the commit: that is file-only mode.
 // Called while the facade lock is held, so a commit cannot race an issue write.
 func (s *Store) commitWrite(message string) error {
-	ws, err := s.writeStore()
-	if err != nil {
-		return err
-	}
-	return Commit(ws.Dir, message)
+	return Commit(s.s.Dir, message)
 }
 
 // Commit commits .issues/ once, for both the facade and the CLI (which uses
@@ -53,14 +49,10 @@ func Sync(dir, direction, remote string, dryRun bool) (SyncResult, error) {
 }
 
 // Sync is the facade form: it runs the whole push/pull under the same RWMutex
-// as issue writes and commits, so a sync cannot race a mutation. In canonical
-// mode it targets the canonical clone (the write store), not the local checkout.
+// as issue writes and commits, so a sync cannot race a mutation. It targets
+// the store's own git repo (nested mode: the issues repository at .issues/).
 func (s *Store) Sync(direction, remote string, dryRun bool) (SyncResult, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	ws, err := s.writeStore()
-	if err != nil {
-		return SyncResult{}, err
-	}
-	return Sync(ws.Dir, direction, remote, dryRun)
+	return Sync(s.s.Dir, direction, remote, dryRun)
 }

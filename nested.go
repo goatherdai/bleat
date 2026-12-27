@@ -261,6 +261,25 @@ func InitNested(cwd, remote, prefix string, trackMemories bool) (*Store, error) 
 	return st, nil
 }
 
+// inheritIdentity copies user.name/user.email from the code repo into the
+// issues repo (local config), so commit-on-write there carries the same
+// author identity.
+func inheritIdentity(from, to string) error {
+	for _, key := range []string{"user.name", "user.email"} {
+		v, err := git.ConfigGet(from, key)
+		if err != nil {
+			return err
+		}
+		if v == "" {
+			continue
+		}
+		if err := git.ConfigSetLocal(to, key, v); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // NestedChecks runs the doctor checks for a nested-mode store (the plain
 // store doctor runs first; these are appended). Pointer, ignore line,
 // checkout, origin and a detached HEAD fail; a non-main branch, no upstream

@@ -154,15 +154,11 @@ func (e *Env) cmdGithub(f *flags, operands []string) int {
 		return 0
 	}
 
-	// Bookmarks are written through WriteStore (the canonical clone when
-	// canonical-managed, else the local store) so the dev checkout stays clean,
-	// then committed there — the same one-commit-per-mutation rule as every
-	// other write verb. Outside a git repo the commit is a no-op.
-	ws, err := e.Store.WriteStore()
-	if err != nil {
-		return e.fail(err)
-	}
-	rep, err := applyPlan(ctx, plan, ix, byID, ws, c)
+	// Bookmarks are written to the store (nested mode: the issues repo, so
+	// the code checkout stays clean), then committed there — the same
+	// one-commit-per-mutation rule as every other write verb. Outside a git
+	// repo the commit is a no-op.
+	rep, err := applyPlan(ctx, plan, ix, byID, e.Store, c)
 	if err != nil {
 		return e.fail(err)
 	}
