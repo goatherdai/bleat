@@ -1,0 +1,12 @@
+{
+  "id": "bleat-wwdy",
+  "title": "Audit git seam for user-config sensitivity (rebase.autoStash precedent)",
+  "description": "PullRebase silently changed contract under a user-global rebase.autoStash=true: pull --rebase autostashed a dirty tree, fast-forwards, and popped into conflicts with exit 0, so KindDirty never fired and the store was left mid-unmerged. Fixed by forcing -c rebase.autoStash=false (exec.go). Audit the rest of the seam for config that can alter behavior or exit codes on a user's machine (pull.rebase, fetch.prune, aliasing via GIT_CONFIG, core.hooksPath, status.renameLimit, init.defaultBranch for plain Init, advice.*), and force the decisive ones per-op the same way so the seam stays machine-independent. Add a test that runs PullRebase under a hostile config (autostash on).",
+  "status": "open",
+  "priority": 2,
+  "issue_type": "task",
+  "created_at": "2026-12-27T20:33:51.394941000Z",
+  "created_by": "greg",
+  "updated_at": "2026-12-27T20:33:51.394941000Z",
+  "labels": ["git-seam","robustness"]
+}
