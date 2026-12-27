@@ -318,6 +318,10 @@ Never trust a foreign-repo `external_ref` (push already guards this).
 
 ## Canonical store — cross-location writes (bf4z / bleat-4xuo)
 
+> **SUPERSEDED (2026-12-16):** the canonical store is now a nested issues
+> repository — see [ISSUES-REPO.md](ISSUES-REPO.md) (epic `bleat-me5n`,
+> N0–N4). The section below is kept for history.
+
 **Problem.** A session in a git worktree writes issues into that worktree's own
 `.issues/` checkout, dirtying its `git status`; a bleat in another location has
 no clean target. **Fix.** ONE canonical store per repo, decoupled from code
@@ -404,7 +408,8 @@ D-read adds ONE additive, documented field to list/show envelopes (e.g.
 - M7: GitHub two-way sync (pull + conflict model) — design-first, `bleat-lo6d`/`bleat-zb8g`.
 - M8: canonical store — cross-location writes with no session dirtying
   (repo-id + central registry + canonical clone + write redirect + merged read);
-  implemented in P0–P4 above, tracked by `bleat-xjb4`.
+  implemented in P0–P4 above, tracked by `bleat-xjb4` — superseded by the
+  nested issues repo (`docs/ISSUES-REPO.md`, `bleat-me5n`).
 
 ## Risks
 

@@ -4,9 +4,14 @@ Cross-location issue tracking: file an issue for a repo from any checkout or
 machine, without dirtying the session you're working in. One canonical store
 per repo holds the authoritative issues; your code checkouts only read it.
 
-Status: **design settled** (bleat-4xuo, 2026-12-07). Implementation tracked by
-`bleat-xjb4` in the phased plan in `docs/DESIGN.md`. This guide documents the
-model and the target workflow once the phases land.
+> **SUPERSEDED (2026-12-16):** the canonical store is now a nested issues
+> repository — see [ISSUES-REPO.md](ISSUES-REPO.md) and epic `bleat-me5n`
+> (N0–N4). The `repo_id` + `~/.bleat/config.json` registry and the
+> local-vs-canonical read model described below are retired (D3, D6). Kept for
+> history.
+
+Status: **superseded** — design settled at `bleat-4xuo` (2026-12-07),
+implementation tracked by `bleat-xjb4`; both retired by `bleat-me5n`.
 
 ## How it works
 
