@@ -378,3 +378,40 @@ func TestCanonicalModeRetired(t *testing.T) {
 		t.Fatalf("repo_id survived re-init: %s (%v)", b, err)
 	}
 }
+
+func TestBLEATDirWinsOverPointerHijack(t *testing.T) {
+	// The dogfood-migration bug: running `bleat init` from INSIDE a
+	// nested-mode repo (pointer at the repo root) with BLEAT_DIR naming a
+	// different store must target BLEAT_DIR, not re-materialize the cwd's
+	// issues repo.
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git binary not available:", err)
+	}
+	t.Setenv("BLEAT_HOME", t.TempDir())
+	root := t.TempDir()
+	remote := seedIssuesRemoteCLI(t, root, "issues")
+
+	// A nested-mode repo (pointer present).
+	nested := newHarness(t)
+	nested.env.Cwd = filepath.Join(root, "nestedrepo")
+	nested.nestedRepo(t)
+	nested.mustRun(t, "init", "--remote", remote)
+
+	// A separate plain store, targeted via BLEAT_DIR from inside the nested
+	// repo: init must NOT touch the nested checkout.
+	target := filepath.Join(root, "elsewhere", ".issues")
+	t.Setenv("BLEAT_DIR", target)
+	plain := newHarness(t)
+	plain.env.Cwd = nested.env.Cwd // same cwd as the nested harness
+	plain.mustRun(t, "init", "--prefix", "bt")
+	if _, err := os.Stat(filepath.Join(target, "config.json")); err != nil {
+		t.Fatalf("BLEAT_DIR store not created: %v", err)
+	}
+	if out := plain.mustRun(t, "--json", "where"); !strings.Contains(out, `"prefix":"bt"`) {
+		t.Fatalf("where = %q", out)
+	}
+	// --remote with BLEAT_DIR set is a usage error, not a silent redirect.
+	if code := plain.run("init", "--remote", remote); code != 2 {
+		t.Fatalf("--remote with BLEAT_DIR exit %d, want 2", code)
+	}
+}

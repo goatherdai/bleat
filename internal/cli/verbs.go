@@ -14,15 +14,25 @@ import (
 
 func (e *Env) cmdInit(f *flags, operands []string) int {
 	remote := f.last("remote")
-	// Nested mode: --remote creates it; an existing pointer makes plain
-	// `bleat init` (re)materialize the issues repo checkout.
-	nested := remote != ""
-	repoRoot := ""
-	if e.Cwd != "" {
-		repoRoot = git.MainWorktree(e.Cwd)
+	// BLEAT_DIR names the store directly and WINS ABSOLUTELY (the discovery
+	// principle, applied to init): a pointer at the cwd's repo root must not
+	// hijack an init aimed at another store — the dogfood migration caught
+	// exactly that (running tests from a nested-mode repo with BLEAT_DIR set).
+	bleatDir := strings.TrimSpace(os.Getenv("BLEAT_DIR"))
+	if bleatDir != "" && (remote != "" || f.last("dir") != "") {
+		return e.usagef("--remote/--dir conflict with BLEAT_DIR (which already names the store)")
 	}
-	if !nested && repoRoot != "" && store.PointerExists(repoRoot) {
-		nested = true
+	// Nested mode: --remote creates it; an existing pointer at the code-repo
+	// root makes plain `bleat init` (re)materialize the issues repo checkout.
+	nested := remote != ""
+	if !nested && bleatDir == "" {
+		repoRoot := ""
+		if e.Cwd != "" {
+			repoRoot = git.MainWorktree(e.Cwd)
+		}
+		if repoRoot != "" && store.PointerExists(repoRoot) {
+			nested = true
+		}
 	}
 	dir := f.last("dir")
 	if nested && dir != "" {
