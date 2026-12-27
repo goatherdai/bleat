@@ -2,6 +2,7 @@ package bleat
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -492,5 +493,106 @@ func TestFacadeDoctorAppendsNestedChecks(t *testing.T) {
 	}
 	if !found {
 		t.Fatalf("nested checks missing from facade doctor: %+v", rep.Checks)
+	}
+}
+
+func TestDiscoverStopsAtPointerNoAncestorFallback(t *testing.T) {
+	// A parent directory holds a perfectly good store; a nested-mode repo
+	// below it has only a pointer. Verbs from the nested repo must error
+	// with the init hint — never silently operate on the parent's store.
+	root := t.TempDir()
+	parentIssues := filepath.Join(root, store.DirName)
+	if _, err := store.InitWith(parentIssues, "parent", false); err != nil {
+		t.Fatal(err)
+	}
+	repo := gitRepo(t)
+	if err := store.WritePointer(repo, &store.Pointer{Remote: "https://issues.invalid/x.git"}); err != nil {
+		t.Fatal(err)
+	}
+	// repo is nested inside t.TempDir()'s tree: the walk-up would reach the
+	// parent store without the pointer boundary.
+	if _, err := store.Discover(filepath.Join(repo, "src")); !errors.Is(err, store.ErrNotInitialized) {
+		t.Fatalf("discover through pointer = %v, want ErrNotInitialized", err)
+	}
+	if _, err := Resolve(filepath.Join(repo, "src")); !errors.Is(err, store.ErrNotInitialized) {
+		t.Fatalf("resolve through pointer = %v, want ErrNotInitialized", err)
+	}
+	// The parent store itself is still discoverable from above the repo.
+	s, err := store.Discover(root)
+	if err != nil || s.Dir != parentIssues {
+		t.Fatalf("parent store = %v, %v", s, err)
+	}
+}
+
+func TestSyncPullConflictAbortsLosslessly(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("BLEAT_HOME", home)
+	root := t.TempDir()
+	remote := seedIssuesRemote(t, root)
+
+	repoA, repoB := gitRepo(t), gitRepo(t)
+	if _, err := InitNested(repoA, remote, "bt", false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := InitNested(repoB, remote, "bt", false); err != nil {
+		t.Fatal(err)
+	}
+	issuesA := filepath.Join(repoA, store.DirName)
+	issuesB := filepath.Join(repoB, store.DirName)
+
+	// Both sides write the SAME issue id with DIFFERENT content, from a
+	// shared base (the seeded empty repo) — a guaranteed rebase conflict.
+	// (Identical content would merge cleanly: git treats same-blob adds as
+	// a trivial merge.)
+	now := time.Now()
+	for i, repo := range []string{repoA, repoB} {
+		s, err := Discover(repo)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = s.Create(CreateSpec{Title: fmt.Sprintf("side %d", i), ID: "bt-clash"}, now.Add(time.Duration(i)*time.Second))
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// A publishes; B's pull then rebases its own bt-clash onto A's —
+	// conflict — and must abort, leaving B exactly as it was.
+	if _, err := Sync(issuesA, "push", "origin", false); err != nil {
+		t.Fatal(err)
+	}
+	before, err := os.ReadFile(filepath.Join(issuesB, "bt-clash.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = Sync(issuesB, "pull", "origin", false)
+	if err == nil || !strings.Contains(err.Error(), string(git.KindConflict)) {
+		t.Fatalf("conflict pull err = %v, want KindConflict", err)
+	}
+	// Lossless: B's file content unchanged, worktree clean, no rebase left.
+	after, err := os.ReadFile(filepath.Join(issuesB, "bt-clash.json"))
+	if err != nil || string(before) != string(after) {
+		t.Fatalf("store mutated by aborted pull: %v / %q vs %q", err, before, after)
+	}
+	if out := gitOut(t, issuesB, "status", "--porcelain"); strings.TrimSpace(out) != "" {
+		t.Fatalf("issues repo dirty after abort: %q", out)
+	}
+	branch := gitOut(t, issuesB, "status", "--porcelain", "--branch")
+	if strings.Contains(branch, "rebase in progress") {
+		t.Fatalf("rebase left in progress: %q", branch)
+	}
+	// Pushing the unresolved divergence fails the same way (PushWithRetry
+	// rebases, hits the conflict, aborts): the user must resolve bt-clash
+	// deliberately. Store still untouched afterwards.
+	if _, err := Sync(issuesB, "push", "origin", false); err == nil ||
+		!strings.Contains(err.Error(), string(git.KindConflict)) {
+		t.Fatalf("push over conflict err = %v, want KindConflict", err)
+	}
+	after2, err := os.ReadFile(filepath.Join(issuesB, "bt-clash.json"))
+	if err != nil || string(before) != string(after2) {
+		t.Fatalf("store mutated by aborted push: %v", err)
+	}
+	if out := gitOut(t, issuesB, "status", "--porcelain"); strings.TrimSpace(out) != "" {
+		t.Fatalf("issues repo dirty after aborted push: %q", out)
 	}
 }

@@ -50,6 +50,10 @@ func isDir(path string) bool {
 
 // Discover resolves the database directory: BLEAT_DIR names the .issues
 // directory directly, otherwise walk up from start looking for .issues.
+// The walk STOPS at a directory carrying the nested pointer (.issues.json):
+// that repo opted into nested mode, so without a checkout there is no store
+// — and never a fallback to some ancestor's store (D4: only init and sync
+// materialize; every other verb errors with the init hint).
 func Discover(start string) (*Store, error) {
 	if start == "" {
 		start = "."
@@ -75,6 +79,9 @@ func Discover(start string) (*Store, error) {
 	for {
 		if cand := filepath.Join(dir, DirName); isDir(cand) {
 			return &Store{Dir: cand}, nil
+		}
+		if _, err := os.Stat(filepath.Join(dir, PointerName)); err == nil {
+			return nil, ErrNotInitialized
 		}
 		parent := filepath.Dir(dir)
 		if parent == dir {

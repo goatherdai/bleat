@@ -160,3 +160,117 @@ func TestE2ENestedIssuesRepo(t *testing.T) {
 		t.Fatalf("doctor with mismatched pointer: exit %d, stdout %q", code, out2)
 	}
 }
+
+// TestE2ENestedTwoClonesSync drives the N1 acceptance: two code clones share
+// one issues repo through the remote — including the non-fast-forward retry
+// (PushWithRetry fetches, rebases, pushes again).
+func TestE2ENestedTwoClonesSync(t *testing.T) {
+	bin := buildBinary(t)
+	root := t.TempDir()
+	home := filepath.Join(root, "home")
+	remote := filepath.Join(root, "issues-remote.git")
+	nestedGit(t, root, "init", "--bare", "-q", "--initial-branch=main", remote)
+	url := "file://" + remote
+
+	// Two independent code repos, both pointing at the same issues repo.
+	mk := func(name string) string {
+		t.Helper()
+		repo := filepath.Join(root, name)
+		nestedGit(t, root, "init", "-q", "--initial-branch=main", repo)
+		nestedGit(t, repo, "config", "--local", "user.name", "E2E "+name)
+		nestedGit(t, repo, "config", "--local", "user.email", name+"@example.invalid")
+		must := func(args ...string) string {
+			t.Helper()
+			out, errb, code := nestedBleat(t, bin, home, repo, args...)
+			if code != 0 {
+				t.Fatalf("bleat %v (%s): exit %d\nstderr: %s", args, name, code, errb)
+			}
+			return out
+		}
+		must("init", "--remote", url, "--prefix", "bt")
+		return repo
+	}
+	alice, bob := mk("alice"), mk("bob")
+	listA := filepath.Join(alice, ".issues")
+	listB := filepath.Join(bob, ".issues")
+
+	// Alice files and publishes; Bob materializes+pulls and sees it. (A
+	// never-pushed remote has no main to pull — the known empty-clone
+	// gotcha — so publishing always comes first.)
+	if _, errb, code := nestedBleat(t, bin, home, alice, "create", "--title", "alice files"); code != 0 {
+		t.Fatalf("alice create: %s", errb)
+	}
+	if _, errb, code := nestedBleat(t, bin, home, alice, "sync", "--push"); code != 0 {
+		t.Fatalf("alice push: %s", errb)
+	}
+	if _, errb, code := nestedBleat(t, bin, home, bob, "sync", "--pull"); code != 0 {
+		t.Fatalf("bob pull: %s", errb)
+	}
+	if out, _, _ := nestedBleat(t, bin, home, bob, "list"); !strings.Contains(out, "alice files") {
+		t.Fatalf("bob missed alice's issue: %q", out)
+	}
+
+	// Divergence: Bob files locally while Alice files and pushes first.
+	if _, errb, _ := nestedBleat(t, bin, home, bob, "create", "--title", "bob files"); errb != "" {
+		t.Log(errb)
+	}
+	if _, errb, _ := nestedBleat(t, bin, home, alice, "create", "--title", "alice again"); errb != "" {
+		t.Log(errb)
+	}
+	if _, errb, code := nestedBleat(t, bin, home, alice, "sync", "--push"); code != 0 {
+		t.Fatalf("alice push: %s", errb)
+	}
+	// Bob's push is non-fast-forward: PushWithRetry must fetch, rebase his
+	// commit on top of Alice's and push — no conflict (different files).
+	if _, errb, code := nestedBleat(t, bin, home, bob, "sync", "--push"); code != 0 {
+		t.Fatalf("bob non-ff push: %s", errb)
+	}
+	// Alice catches up with Bob's rebased push; both repos converge to the
+	// remote HEAD.
+	if _, errb, code := nestedBleat(t, bin, home, alice, "sync", "--pull"); code != 0 {
+		t.Fatalf("alice catch-up pull: %s", errb)
+	}
+	for _, dir := range []string{listA, listB} {
+		if st := nestedGit(t, dir, "status", "--porcelain", "--branch"); !strings.Contains(st, "## main...origin/main") {
+			t.Fatalf("issues repo not tracking main: %q", st)
+		}
+	}
+	remoteHead := strings.TrimSpace(nestedGit(t, filepath.Dir(remote), "--git-dir", remote, "rev-parse", "main"))
+	for _, dir := range []string{listA, listB} {
+		if head := strings.TrimSpace(nestedGit(t, dir, "rev-parse", "HEAD")); head != remoteHead {
+			t.Fatalf("%s HEAD %s != remote %s", dir, head, remoteHead)
+		}
+	}
+
+	// Conflict at the binary level: both edit the SAME issue id, Alice
+	// pushes, Bob's pull conflicts and aborts — his store is untouched.
+	if _, errb, _ := nestedBleat(t, bin, home, alice, "create", "--id", "bt-clash", "--title", "alice clash"); errb != "" {
+		t.Log(errb)
+	}
+	if _, errb, _ := nestedBleat(t, bin, home, bob, "create", "--id", "bt-clash", "--title", "bob clash"); errb != "" {
+		t.Log(errb)
+	}
+	beforeClash := readFile(t, filepath.Join(listB, "bt-clash.json"))
+	if _, errb, code := nestedBleat(t, bin, home, alice, "sync", "--push"); code != 0 {
+		t.Fatalf("alice clash push: %s", errb)
+	}
+	_, errb, code := nestedBleat(t, bin, home, bob, "sync", "--pull")
+	if code != 1 || !strings.Contains(errb, "conflict") {
+		t.Fatalf("bob conflict pull: exit %d, stderr %q", code, errb)
+	}
+	if after := readFile(t, filepath.Join(listB, "bt-clash.json")); after != beforeClash {
+		t.Fatal("aborted conflict pull mutated bob's store")
+	}
+	if st := nestedGit(t, listB, "status", "--porcelain"); strings.TrimSpace(st) != "" {
+		t.Fatalf("bob's issues repo dirty after abort: %q", st)
+	}
+}
+
+func readFile(t *testing.T, path string) string {
+	t.Helper()
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}

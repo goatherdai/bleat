@@ -229,7 +229,7 @@ var commands = map[string]command{
 	"prime":    {func(e *Env, _ *flags, _ []string) int { return e.cmdPrime() }, true},
 	"doctor":   {func(e *Env, f *flags, _ []string) int { return e.cmdDoctor(f) }, true},
 	"github":   {func(e *Env, f *flags, ops []string) int { return e.cmdGithub(f, ops) }, true},
-	"sync":     {func(e *Env, f *flags, ops []string) int { return e.cmdSync(f, ops) }, true},
+	"sync":     {func(e *Env, f *flags, ops []string) int { return e.cmdSync(f, ops) }, false}, // resolves (and in nested mode materializes) itself
 	"mcp":      {func(e *Env, f *flags, _ []string) int { return e.cmdMCP(f) }, false},
 }
 

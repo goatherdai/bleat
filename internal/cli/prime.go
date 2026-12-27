@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/goatherdai/bleat"
 	"github.com/goatherdai/bleat/internal/store"
 )
 
@@ -23,17 +24,25 @@ func (e *Env) cmdPrime() int {
 	if err != nil {
 		return e.fail(err)
 	}
-	e.printf("%s", primeText(cfg.Prefix, len(ix.Issues), mems))
+	mode, _ := bleat.DetectMode(e.Store.Dir)
+	e.printf("%s", primeText(cfg.Prefix, len(ix.Issues), mems, mode))
 	return 0
 }
 
-// primeText builds the workflow context block (2-4KB).
-func primeText(prefix string, issueCount int, mems []*store.Memory) string {
+// primeText builds the workflow context block (2-4KB). In nested mode the
+// close protocol names the two independent publishes (bleat sync --push for
+// issues, git push for code).
+func primeText(prefix string, issueCount int, mems []*store.Memory, mode bleat.StoreMode) string {
+	nested := mode == bleat.ModeNested
 	var b strings.Builder
 	b.WriteString("[bleat prime] If your host truncates this output, re-run `bleat prime` to read it in full.\n\n")
 	b.WriteString("# Bleat Workflow Context\n\n")
 	b.WriteString("You are working in a repository tracked by bleat, a git-native issue tracker\n")
-	fmt.Fprintf(&b, "(database: .issues/, prefix: %s, %d issue(s)). Files under .issues/ are the\n", prefix, issueCount)
+	fmt.Fprintf(&b, "(database: .issues/, prefix: %s, %d issue(s)", prefix, issueCount)
+	if nested {
+		b.WriteString(", mode: nested — .issues/ is its own git repository")
+	}
+	b.WriteString("). Files under .issues/ are the\n")
 	b.WriteString("source of truth; every derived value (blocked, ready, counts) is computed on\nread. One JSON file per issue, so merges stay small and diffs stay readable.\n\n")
 
 	fmt.Fprintf(&b, "## Persistent Memories (%d)\n\n", len(mems))
@@ -52,16 +61,28 @@ func primeText(prefix string, issueCount int, mems []*store.Memory) string {
 	b.WriteString("## Session Close Protocol\n\n")
 	b.WriteString("1. Close completed issues: `bleat close <id> --reason \"<what landed>\"`.\n")
 	b.WriteString("2. Run the quality gates (build, vet, tests) before claiming work is done.\n")
-	b.WriteString("3. `git status` — review what changed and commit in logical chunks.\n")
-	b.WriteString("4. Report a handoff: what changed, what was validated, what remains. `git push`\n")
-	b.WriteString("   IS the sync step; do not push without explicit authority.\n\n")
+	if nested {
+		b.WriteString("3. Publish the issues repo: `bleat sync --push`. Publish the code: `git push`.\n")
+		b.WriteString("   The two are INDEPENDENT — each needs its own explicit authority.\n")
+		b.WriteString("4. Report a handoff: what changed, what was validated, what remains.\n")
+	} else {
+		b.WriteString("3. `git status` — review what changed and commit in logical chunks.\n")
+		b.WriteString("4. Report a handoff: what changed, what was validated, what remains. `git push`\n")
+		b.WriteString("   IS the sync step; do not push without explicit authority.\n")
+	}
+	b.WriteString("\n")
 
 	b.WriteString("## Core Rules\n\n")
 	b.WriteString("- `.issues/<id>.json` files are truth; nothing else is authoritative.\n")
 	b.WriteString("- Derived state (blocked, ready, counts) is computed at read time, never stored.\n")
 	b.WriteString("- One file per issue; a dependency edge is stored once, on the dependent issue.\n")
 	b.WriteString("- Claim before work: `bleat update <id> --claim` (sets assignee, in_progress).\n")
-	b.WriteString("- Run `bleat doctor` when the store looks wrong; it validates every file.\n\n")
+	b.WriteString("- Run `bleat doctor` when the store looks wrong; it validates every file.\n")
+	if nested {
+		b.WriteString("- Nested mode: issue writes commit inside .issues/ (the issues repo); the\n")
+		b.WriteString("  code repo's git status stays clean. Sync it with `bleat sync`.\n")
+	}
+	b.WriteString("\n")
 
 	b.WriteString("## Commands\n\n")
 	b.WriteString("  bleat ready                      open, unblocked issues\n")
@@ -75,6 +96,9 @@ func primeText(prefix string, issueCount int, mems []*store.Memory) string {
 	b.WriteString("  bleat comment <id> <text>        append prose\n")
 	b.WriteString("  bleat stats                      summary counts\n")
 	b.WriteString("  bleat doctor                     integrity checks\n")
+	if nested {
+		b.WriteString("  bleat sync --push|--pull         publish/update the issues repo\n")
+	}
 	b.WriteString("  bleat github push [--dry-run]    mirror issues to GitHub (push is one-way)\n")
 	return b.String()
 }

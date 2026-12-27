@@ -66,6 +66,14 @@ func Sync(g Git, dir, direction, remote string, dryRun bool) (SyncResult, error)
 	}
 	if direction == "pull" || direction == "all" {
 		if err := g.PullRebase(dir, remote, branch, author); err != nil {
+			// A conflicting rebase is ABORTED so the store is left exactly
+			// as it was (no conflict markers, no rebase in progress); the
+			// caller sees KindConflict and decides (docs/ISSUES-REPO.md:
+			// abort-on-conflict, store untouched).
+			var ge *Error
+			if errors.As(err, &ge) && ge.Kind == KindConflict {
+				_ = g.AbortRebase(dir)
+			}
 			return SyncResult{}, err
 		}
 		res.Pulled = true

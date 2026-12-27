@@ -13,6 +13,9 @@ import (
 func (h *harness) nestedRepo(t *testing.T) string {
 	t.Helper()
 	repo := h.env.Cwd
+	if err := os.MkdirAll(repo, 0o755); err != nil {
+		t.Fatal(err)
+	}
 	h.git(t, repo, "init", "-q", "--initial-branch=main")
 	h.git(t, repo, "config", "--local", "user.name", "CLI Bot")
 	h.git(t, repo, "config", "--local", "user.email", "cli@example.invalid")
@@ -189,4 +192,164 @@ func TestPlainInitStillFileOnly(t *testing.T) {
 	if strings.Contains(w, `"mode":"nested"`) {
 		t.Fatalf("plain init switched to nested: %q", w)
 	}
+}
+
+func TestNestedSyncMaterializesFreshClone(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git binary not available:", err)
+	}
+	t.Setenv("BLEAT_HOME", t.TempDir())
+	root := t.TempDir()
+	remote := seedIssuesRemoteCLI(t, root, "issues")
+
+	// Author clone: init --remote, create, push.
+	author := newHarness(t)
+	author.env.Cwd = filepath.Join(root, "author")
+	author.nestedRepo(t)
+	author.mustRun(t, "init", "--remote", remote)
+	author.mustRun(t, "create", "--title", "synced issue")
+	author.mustRun(t, "sync", "--push")
+
+	// Fresh code clone: pointer only, no checkout. `bleat sync --pull`
+	// materializes and pulls (sync is the second materializing verb).
+	nestedGitClone(t, root, author.env.Cwd, "reader")
+	reader := newHarness(t)
+	reader.env.Cwd = filepath.Join(root, "reader")
+	out := reader.mustRun(t, "sync", "--pull")
+	if !strings.Contains(out, "pulled=true") {
+		t.Fatalf("sync --pull output = %q", out)
+	}
+	list := reader.mustRun(t, "list")
+	if !strings.Contains(list, "synced issue") {
+		t.Fatalf("reader list = %q", list)
+	}
+
+	// The code repo is untouched by sync: worktree still clean.
+	if st := reader.git(t, reader.env.Cwd, "status", "--porcelain"); strings.TrimSpace(st) != "" {
+		t.Fatalf("reader code repo dirty after sync: %q", st)
+	}
+}
+
+func TestNestedSyncDryRunMaterializesAndPlans(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git binary not available:", err)
+	}
+	t.Setenv("BLEAT_HOME", t.TempDir())
+	root := t.TempDir()
+	remote := seedIssuesRemoteCLI(t, root, "issues")
+
+	author := newHarness(t)
+	author.env.Cwd = filepath.Join(root, "author")
+	author.nestedRepo(t)
+	author.mustRun(t, "init", "--remote", remote)
+	author.mustRun(t, "create", "--title", "planned")
+	author.mustRun(t, "sync", "--push")
+
+	nestedGitClone(t, root, author.env.Cwd, "dryrunner")
+	dr := newHarness(t)
+	dr.env.Cwd = filepath.Join(root, "dryrunner")
+
+	// Dry-run on a pointer-only clone MATERIALIZES (sync always does) and
+	// then plans: the materializing clone is already current, so there is
+	// nothing to pull yet.
+	out := dr.mustRun(t, "--json", "sync", "--dry-run", "--pull")
+	if !strings.Contains(out, `"dry_run":true`) || !strings.Contains(out, `"pulled":false`) {
+		t.Fatalf("dry-run after materialize = %q", out)
+	}
+	if _, err := os.Stat(filepath.Join(dr.env.Cwd, ".issues", "config.json")); err != nil {
+		t.Fatal("sync --dry-run did not materialize the checkout")
+	}
+
+	// A later push by the author does NOT appear in the plan: dry-run reads
+	// last-known tracking refs and fetches nothing (API.md: "pull first to
+	// refresh behind counts"). The plan stays a no-op and applies nothing.
+	author.mustRun(t, "create", "--title", "planned too")
+	author.mustRun(t, "sync", "--push")
+	out = dr.mustRun(t, "--json", "sync", "--dry-run", "--pull")
+	if !strings.Contains(out, `"pulled":false`) {
+		t.Fatalf("dry-run fetched (contract violation): %q", out)
+	}
+	if list := dr.mustRun(t, "list"); strings.Contains(list, "planned too") {
+		t.Fatalf("dry-run applied the pull: %q", list)
+	}
+	// The real pull fetches and applies.
+	dr.mustRun(t, "sync", "--pull")
+	if list := dr.mustRun(t, "list"); !strings.Contains(list, "planned too") {
+		t.Fatalf("real pull missed the planned issue: %q", list)
+	}
+}
+
+func TestSyncWithoutStoreOrPointerExits3(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git binary not available:", err)
+	}
+	t.Setenv("BLEAT_HOME", t.TempDir())
+	h := newHarness(t) // plain dir: no store, no pointer, no repo
+	h.nestedRepo(t)    // git repo, but no .issues and no pointer
+	if code := h.run("sync", "--push"); code != 3 {
+		t.Fatalf("sync without store exit %d, want 3", code)
+	}
+	if !strings.Contains(h.err.String(), "Hint:") {
+		t.Fatalf("stderr = %q, want init hint", h.err.String())
+	}
+	// Usage errors still win over not-initialized.
+	if code := h.run("sync"); code != 2 {
+		t.Fatalf("sync without direction exit %d, want 2", code)
+	}
+}
+
+func TestPrimeWordingIsModeAware(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git binary not available:", err)
+	}
+	t.Setenv("BLEAT_HOME", t.TempDir())
+	root := t.TempDir()
+	remote := seedIssuesRemoteCLI(t, root, "issues")
+
+	// File-only: git push IS the sync step; no nested wording.
+	plain := newHarness(t)
+	plain.env.Cwd = filepath.Join(root, "plain")
+	plain.mustRun(t, "init", "--prefix", "bt")
+	text := plain.mustRun(t, "prime")
+	if !strings.Contains(text, "IS the sync step") {
+		t.Fatalf("file-only prime lost the git-push wording: %q", firstLines(text))
+	}
+	if strings.Contains(text, "bleat sync") {
+		t.Fatalf("file-only prime mentions nested sync: %q", firstLines(text))
+	}
+
+	// Nested: sync --push publishes issues, git push publishes code.
+	nested := newHarness(t)
+	nested.env.Cwd = filepath.Join(root, "nestedrepo")
+	nested.nestedRepo(t)
+	nested.mustRun(t, "init", "--remote", remote)
+	text = nested.mustRun(t, "prime")
+	if !strings.Contains(text, "Publish the issues repo: `bleat sync --push`") ||
+		!strings.Contains(text, "INDEPENDENT") {
+		t.Fatalf("nested prime close protocol = %q", firstLines(text))
+	}
+	if strings.Contains(text, "IS the sync step") {
+		t.Fatalf("nested prime still says git push IS the sync: %q", firstLines(text))
+	}
+	if !strings.Contains(text, "mode: nested") {
+		t.Fatalf("nested prime header lacks mode: %q", firstLines(text))
+	}
+}
+
+func firstLines(s string) string {
+	if len(s) > 400 {
+		return s[:400]
+	}
+	return s
+}
+
+// nestedGitClone clones a finished code repo (pointer included) into a fresh
+// directory, the "colleague's checkout" shape.
+func nestedGitClone(t *testing.T, root, src, name string) string {
+	t.Helper()
+	dst := filepath.Join(root, name)
+	if out, err := exec.Command("git", "clone", "-q", src, dst).CombinedOutput(); err != nil {
+		t.Fatalf("git clone: %v %s", err, out)
+	}
+	return dst
 }
