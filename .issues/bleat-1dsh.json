@@ -8,7 +8,7 @@
   "assignee": "greg",
   "created_at": "2026-12-16T18:15:42.853388000Z",
   "created_by": "greg",
-  "updated_at": "2026-12-27T21:36:34.384835000Z",
+  "updated_at": "2026-12-27T21:41:07.770211000Z",
   "started_at": "2026-12-27T21:36:34.384835000Z",
   "labels": ["nested-issues-repo"],
   "dependencies": [
@@ -17,6 +17,14 @@
       "created_by": "greg",
       "depends_on_id": "bleat-78bx",
       "type": "blocks"
+    }
+  ],
+  "comments": [
+    {
+      "id": "b573d87a-389f-4c02-b400-a4a3d2e1324d",
+      "author": "greg",
+      "text": "N1 complete. What actually changed vs the spec's assumptions:\n- Write path: already correct after N0 (mutations commit inside .issues/ via CommitPaths; the N0 e2e proved the code repo stays clean) — no new code needed, now explicitly regression-tested by the two-clones e2e.\n- Scoped sync: cmdSync was already writing to the store dir (nested = the issues repo); the real gaps were (a) sync did not MATERIALIZE a pointer-only checkout — it now does (needsStore=false, second materializing verb per D4), and (b) a conflicting PULL left the rebase in progress — git.Sync now aborts on KindConflict so the store is untouched (PushWithRetry already did this on the push path).\n- Error policy: store.Discover gained the pointer boundary — walk-up stops at .issues.json; a nested repo with no checkout never falls back to an ancestor's store.\n- prime: close protocol is mode-aware (sync --push publishes issues / git push publishes code, independent; legacy keeps the git-push wording).\n\nValidation: gofmt clean, vet clean, full suite green (6 packages, -count=1). Acceptance: two-clones e2e over one issues remote (file→push→pull, non-ff retry via PushWithRetry, binary-level conflict pull aborts with byte-identical store + clean status); root-level conflict test also proves push refuses the unresolved divergence; sync materializes fresh clones (real + dry-run, the latter honoring the documented last-known-refs contract); discovery boundary test proves no ancestor fallback. Known irreducible: pulling a never-pushed remote errors (empty-clone gotcha, GIT-SEAM.md).\n\nCommit: 068b976 (9 files, +465/-12). API.md sync row updated.",
+      "created_at": "2026-12-27T21:41:07.770211000Z"
     }
   ]
 }
