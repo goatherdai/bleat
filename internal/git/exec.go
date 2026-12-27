@@ -116,7 +116,11 @@ func (g ExecGit) Fetch(dir, remote string) error {
 }
 
 func (g ExecGit) PullRebase(dir, remote, branch string, author Author) error {
-	args := append(identityArgs(author), "pull", "--rebase", remote, branch)
+	// rebase.autoStash must be OFF regardless of user config: with it on, git
+	// stashes a dirty tree, fast-forwards, then pops into conflicts — leaving
+	// the store mid-unmerged while pull still exits 0, so KindDirty (the
+	// sync contract: abort, store untouched) would never fire.
+	args := append(identityArgs(author), "-c", "rebase.autoStash=false", "pull", "--rebase", remote, branch)
 	_, err := g.run(dir, "pull", args...)
 	return err
 }
