@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.2.0](https://github.com/goatherdai/bleat/compare/v2.1.1...v2.2.0) (2026-12-28)
+
+
+### Features
+
+* address CLI usage report findings ([d211ea8](https://github.com/goatherdai/bleat/commit/d211ea874a46728ff3da304ee6ab721c8e59d8b0))
+
 ## [2.1.1](https://github.com/goatherdai/bleat/compare/v2.1.0...v2.1.1) (2026-12-28)
 
 
