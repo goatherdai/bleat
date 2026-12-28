@@ -30,8 +30,9 @@ import (
 // RemoteIssue is the backend-neutral view of one issue on a remote tracker.
 // Push reads ID (sub-issue linking), Number, URL and Body (marker scan);
 // pull additionally reads Title, State, Labels, Assignees and Locked for the
-// 3-way merge. IsPullRequest excludes issues-list entries that are really
-// pull requests.
+// 3-way merge, plus Author/CreatedAt/ClosedAt (adoption keeps remote facts)
+// and CommentCount (a zero count lets the planner skip the comment fetch).
+// IsPullRequest excludes issues-list entries that are really pull requests.
 type RemoteIssue struct {
 	ID            int
 	Number        int
@@ -43,11 +44,18 @@ type RemoteIssue struct {
 	Assignees     []string
 	Locked        bool
 	IsPullRequest bool
+	Author        string // creator login (adoption's created_by)
+	CreatedAt     string // RFC3339 (adoption's created_at)
+	ClosedAt      string // RFC3339, empty while open (adoption's closed_at)
+	CommentCount  int    // backend-reported comment count; 0 skips the fetch
 }
 
 // RemoteComment is one comment on a remote issue. Pull maps Author (login)
-// onto the bleat comment author and CreatedAt (RFC3339) onto the timestamp.
+// onto the bleat comment author and CreatedAt (RFC3339) onto the timestamp;
+// ID is the backend-stable comment id recorded in metadata.sync.pulled so a
+// pulled comment is never adopted twice and never re-posted by push.
 type RemoteComment struct {
+	ID        string
 	Body      string
 	Author    string
 	CreatedAt string

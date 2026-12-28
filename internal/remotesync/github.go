@@ -189,19 +189,25 @@ func decodeJSON(status int, data []byte, out any) error {
 // decoder keeps the REST field names in one place; RemoteIssue is the neutral
 // form every policy consumes.
 type ghRemoteIssue struct {
-	ID      int    `json:"id"`
-	Number  int    `json:"number"`
-	HTMLURL string `json:"html_url"`
-	Title   string `json:"title"`
-	Body    string `json:"body"`
-	State   string `json:"state"`
-	Locked  bool   `json:"locked"`
-	Labels  []struct {
+	ID        int    `json:"id"`
+	Number    int    `json:"number"`
+	HTMLURL   string `json:"html_url"`
+	Title     string `json:"title"`
+	Body      string `json:"body"`
+	State     string `json:"state"`
+	Locked    bool   `json:"locked"`
+	Comments  int    `json:"comments"` // the COUNT, not the array
+	CreatedAt string `json:"created_at"`
+	ClosedAt  string `json:"closed_at"`
+	Labels    []struct {
 		Name string `json:"name"`
 	} `json:"labels"`
 	Assignees []struct {
 		Login string `json:"login"`
 	} `json:"assignees"`
+	User *struct {
+		Login string `json:"login"`
+	} `json:"user"`
 	// PullRequest is non-nil for issues-endpoint entries that are really
 	// PRs; they are excluded from the mirror index.
 	PullRequest *struct{} `json:"pull_request"`
@@ -218,6 +224,12 @@ func (g *ghRemoteIssue) neutral() *RemoteIssue {
 		State:         g.State,
 		Locked:        g.Locked,
 		IsPullRequest: g.PullRequest != nil,
+		CreatedAt:     g.CreatedAt,
+		ClosedAt:      g.ClosedAt,
+		CommentCount:  g.Comments,
+	}
+	if g.User != nil {
+		r.Author = g.User.Login
 	}
 	for _, l := range g.Labels {
 		r.Labels = append(r.Labels, l.Name)
@@ -230,6 +242,7 @@ func (g *ghRemoteIssue) neutral() *RemoteIssue {
 
 // ghRemoteComment is the wire form of one GitHub issue comment.
 type ghRemoteComment struct {
+	ID        int    `json:"id"`
 	Body      string `json:"body"`
 	CreatedAt string `json:"created_at"`
 	User      *struct {
@@ -293,7 +306,7 @@ func (g *GitHubRemote) ListComments(ctx context.Context, repo string, number int
 			return nil, err
 		}
 		for _, cm := range batch {
-			rc := &RemoteComment{Body: cm.Body, CreatedAt: cm.CreatedAt}
+			rc := &RemoteComment{ID: strconv.Itoa(cm.ID), Body: cm.Body, CreatedAt: cm.CreatedAt}
 			if cm.User != nil {
 				rc.Author = cm.User.Login
 			}

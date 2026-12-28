@@ -413,14 +413,29 @@ func allComments(i *store.Issue) []PushComment {
 
 // missingComments keeps only comments whose marker is not already on the
 // remote issue — create-missing dedup (comment edits are NOT re-synced in
-// v1).
+// v1). Comments PULLED from the remote (recorded in metadata.sync.pulled)
+// are skipped too: the remote already holds them, unmarked, and re-posting
+// would duplicate them.
 func missingComments(i *store.Issue, present map[string]bool) []PushComment {
+	pulled := pulledCommentIDs(i)
 	var out []PushComment
 	for _, c := range i.Comments {
-		if present[c.ID] {
+		if present[c.ID] || pulled[c.ID] {
 			continue
 		}
 		out = append(out, PushComment{ID: c.ID, Body: composeComment(c)})
+	}
+	return out
+}
+
+// pulledCommentIDs returns the LOCAL comment ids that were pulled from the
+// remote (the values of metadata.sync.pulled).
+func pulledCommentIDs(i *store.Issue) map[string]bool {
+	out := map[string]bool{}
+	if sy, ok := i.GetSync(); ok {
+		for _, localID := range sy.Pulled {
+			out[localID] = true
+		}
 	}
 	return out
 }

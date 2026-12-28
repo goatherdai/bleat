@@ -23,6 +23,12 @@ type SyncState struct {
 	Hash     string         // sha256 of the last-pushed composed payload ("sha256:<hex>")
 	PushedAt string         // RFC3339 UTC of the last successful push
 	Base     map[string]any // last-pushed bleat field values (3-way merge base, M7/D1)
+	// Pulled maps a remote comment id to the LOCAL comment id pull created
+	// for it (M7/D2 reverse dedup): a pulled comment carries no marker, so
+	// the map is what makes pull-twice a no-op and keeps push from
+	// re-posting remote-originated comments. Additive; absent on old
+	// bookmarks.
+	Pulled map[string]string
 }
 
 // SyncBase returns the field snapshot that is the merge base for two-way sync.
@@ -38,6 +44,15 @@ func (i *Issue) SyncBase() map[string]any {
 		"assignee":            i.Assignee,
 		"labels":              append([]string(nil), i.Labels...),
 	}
+}
+
+// SyncPulled returns the pull-adopted comment map (remote comment id →
+// local comment id); nil when the issue was never pulled from.
+func (i *Issue) SyncPulled() map[string]string {
+	if sy, ok := i.GetSync(); ok {
+		return sy.Pulled
+	}
+	return nil
 }
 
 // GetSync returns the stored GitHub bookmark, if any. A metadata.sync value
@@ -64,7 +79,15 @@ func (i *Issue) GetSync() (SyncState, bool) {
 	if b, ok := m["base"].(map[string]any); ok {
 		st.Base = b
 	}
-	if st.Hash == "" && st.PushedAt == "" && st.Number == 0 && st.Provider == "" && st.Repo == "" && st.Base == nil {
+	if pm, ok := m["pulled"].(map[string]any); ok {
+		st.Pulled = map[string]string{}
+		for k, v := range pm {
+			if s, ok := v.(string); ok {
+				st.Pulled[k] = s
+			}
+		}
+	}
+	if st.Hash == "" && st.PushedAt == "" && st.Number == 0 && st.Provider == "" && st.Repo == "" && st.Base == nil && st.Pulled == nil {
 		return SyncState{}, false
 	}
 	return st, true
@@ -96,6 +119,15 @@ func (i *Issue) SetSync(st SyncState) {
 	}
 	if len(st.Base) > 0 {
 		m["base"] = st.Base
+	}
+	if len(st.Pulled) > 0 {
+		// Re-serialize through JSON so the map is plain string/any data,
+		// keeping the stored form byte-stable across round trips.
+		pm := make(map[string]any, len(st.Pulled))
+		for k, v := range st.Pulled {
+			pm[k] = v
+		}
+		m["pulled"] = pm
 	}
 	i.Metadata[syncMetaKey] = m
 }

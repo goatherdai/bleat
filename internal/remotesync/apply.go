@@ -148,6 +148,9 @@ func saveSync(st *store.Store, iss *store.Issue, repo, url, hash string, number 
 	} else {
 		stored = "" // incomplete sub-writes: force a retry on the next push
 	}
+	// The pulled map is PULL-owned bookkeeping (remote comment ids this
+	// mirror adopted); a push must carry it forward untouched.
+	pulled := iss.SyncPulled()
 	iss.SetSync(store.SyncState{
 		Provider: "github",
 		Repo:     repo,
@@ -155,6 +158,7 @@ func saveSync(st *store.Store, iss *store.Issue, repo, url, hash string, number 
 		Hash:     stored,
 		PushedAt: time.Now().UTC().Format(time.RFC3339),
 		Base:     base,
+		Pulled:   pulled,
 	})
 	return st.Save(iss)
 }

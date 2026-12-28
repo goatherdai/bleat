@@ -366,6 +366,14 @@ func (s *Store) NewID(prefix string) (string, error) {
 	return "", errors.New("could not allocate a unique issue id")
 }
 
+// SuggestID mints a candidate id in the store's shape WITHOUT reserving it
+// on disk — for planning that must stay write-free (M7 pull adoption). The
+// caller that later SAVES under this id must guard the collision itself
+// (Exists), since Save overwrites.
+func (s *Store) SuggestID(prefix string) string {
+	return prefix + "-" + s.nextSuffix(4)
+}
+
 func (s *Store) nextSuffix(n int) string {
 	if s.SuffixGen != nil {
 		return s.SuffixGen(n)

@@ -54,30 +54,55 @@ var _ Remote = (*Fake)(nil)
 
 // AddIssue seeds one remote issue (a deep copy; the caller keeps its own).
 func (f *Fake) AddIssue(number int, title, body, state string) *RemoteIssue {
+	return f.AddIssueFull(number, title, body, state, nil)
+}
+
+// AddIssueFull seeds a remote issue with the pull-relevant extras (author,
+// timestamps, comment count, assignees, labels).
+func (f *Fake) AddIssueFull(number int, title, body, state string, mutate func(*RemoteIssue)) *RemoteIssue {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	iss := &RemoteIssue{
-		ID:     f.nextID,
-		Number: number,
-		URL:    f.fakeURL(number),
-		Title:  title,
-		Body:   body,
-		State:  state,
-		Labels: []string{},
+		ID:        f.nextID,
+		Number:    number,
+		URL:       f.fakeURL(number),
+		Title:     title,
+		Body:      body,
+		State:     state,
+		Labels:    []string{},
+		CreatedAt: "2026-01-01T00:00:00Z",
+	}
+	if state == "closed" {
+		iss.ClosedAt = "2026-01-02T00:00:00Z"
+	}
+	if mutate != nil {
+		mutate(iss)
 	}
 	f.nextID++
 	if number >= f.nextNumber {
 		f.nextNumber = number + 1
 	}
 	f.issues[number] = iss
+	// Keep the reported count in sync with seeded comments.
+	iss.CommentCount = len(f.comments[number])
 	return iss.Clone()
 }
 
-// AddComment seeds one remote comment on an issue.
-func (f *Fake) AddComment(number int, body, author, createdAt string) {
+// AddComment seeds one remote comment on an issue (backend id minted in order).
+func (f *Fake) AddComment(number int, body, author, createdAt string) *RemoteComment {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.comments[number] = append(f.comments[number], &RemoteComment{Body: body, Author: author, CreatedAt: createdAt})
+	rc := &RemoteComment{
+		ID:        strconv.Itoa(len(f.comments[number]) + 1 + 10000*number),
+		Body:      body,
+		Author:    author,
+		CreatedAt: createdAt,
+	}
+	f.comments[number] = append(f.comments[number], rc)
+	if iss, ok := f.issues[number]; ok {
+		iss.CommentCount = len(f.comments[number])
+	}
+	return rc
 }
 
 // Issue returns a copy of one seeded issue (for assertions after a run).
@@ -206,7 +231,11 @@ func (f *Fake) CreateComment(ctx context.Context, repo string, number int, body 
 		f.FailCommentPost--
 		return fmt.Errorf("fake: comment post failure for #%d", number)
 	}
-	f.comments[number] = append(f.comments[number], &RemoteComment{Body: body, Author: "fake-user", CreatedAt: "2026-01-01T00:00:00Z"})
+	rc := &RemoteComment{ID: strconv.Itoa(100000 + f.CommentPosts), Body: body, Author: "fake-user", CreatedAt: "2026-01-01T00:00:00Z"}
+	f.comments[number] = append(f.comments[number], rc)
+	if iss, ok := f.issues[number]; ok {
+		iss.CommentCount = len(f.comments[number])
+	}
 	f.CommentPosts++
 	return nil
 }

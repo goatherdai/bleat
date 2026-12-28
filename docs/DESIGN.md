@@ -293,6 +293,42 @@ trustworthy GitHub↔bleat identity sources. GitHub-only issues (no counterpart)
 mint new bleat ids via the configured prefix with O_EXCL collision avoidance.
 Never trust a foreign-repo `external_ref` (push already guards this).
 
+### Implementation notes (M7/1–M7/2)
+
+The engine lives in `internal/remotesync` (facade re-export in the root
+package). Beyond the D1–D6 record, the pull planner settles:
+
+- **Reverse comment dedup**: a remote comment adopted into bleat carries no
+  marker, so the bookmark keeps an additive `pulled` map (remote comment id →
+  local comment id). Pull adopts a remote comment once; push never re-posts
+  a pulled comment (the remote already holds it). Marked comments are
+  bleat-originated and never re-adopted (a locally deleted comment stays
+  deleted; its remote copy is left untouched).
+- **Bookmark advance rule**: after a pull apply, `hash`+`base` advance to the
+  merged issue ONLY when no field has a pending local-only change — the
+  remote then already holds the merged content, and the next push is a no-op.
+  A pending local edit leaves the last-push facts alone so the next push
+  still mirrors it. This prevents both conflict loops and silent mirror
+  drift.
+- **Adoption**: a remote-only issue becomes a new bleat issue (prefix-shaped
+  id minted without disk reservation — planning is write-free), with remote
+  title/body-parsed fields/labels (vocabulary stripped)/first
+  assignee/timestamps/author and every comment adopted. Its `hash` stays
+  empty (never pushed); `base` is the adopted state — the first push
+  canonicalizes the remote body and completes the bookmark.
+- **No-base bookmarks** (pre-M7, or degraded pushes): a differing field
+  merges cleanly only when `hash` proves the local side unchanged since the
+  last push; otherwise it conflicts with an unknown base rather than
+  guessing.
+- **Body decomposition** mirrors `composeBody`'s stable order: the marker
+  footer and trailing `Blocked by …` paragraphs are stripped, the recognized
+  `## Design` / `## Acceptance Criteria` / `## Close Reason` sections split
+  at paragraph starts, and unrecognized text stays in the section it sits in
+  (leading text = description). Free-form human bodies degrade gracefully.
+- **Status compares in pushed space** (`in_progress ≡ open`, D3 lossy):
+  the local refinement never reads as a change and is never clobbered;
+  close reasons parse from the body or default to `closed on GitHub`.
+
 ### Implementation phases (children of `bleat-lo6d`)
 
 1. `Remote` port + GitHub adapter + fake, facade-first sync package.
