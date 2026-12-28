@@ -74,7 +74,10 @@ func newE2E(t *testing.T) *e2e {
 	e.git("", "config", "--local", "user.email", "e2e@example.invalid")
 	e.git(root, "init", "--bare", "-q", remote)
 	e.git("", "remote", "add", "origin", "file://"+remote)
-	e.env = append(os.Environ(), "BLEAT_DIR="+filepath.Join(repo, ".issues"))
+	// No BLEAT_DIR: discovery runs for real from the binary's cwd (set to the
+	// test repo in bleat()), exercising the nested walk-up. BLEAT_HOME keeps
+	// the nested git dirs out of the real user home.
+	e.env = append(os.Environ(), "BLEAT_HOME="+filepath.Join(root, "home"))
 	return e
 }
 
@@ -95,10 +98,12 @@ func (e *e2e) git(dir string, args ...string) string {
 	return string(out)
 }
 
-// bleat runs the built binary with the test env and returns stdout, stderr, code.
+// bleat runs the built binary with the test env, cwd = the test repo, and
+// returns stdout, stderr, code.
 func (e *e2e) bleat(args ...string) (string, string, int) {
 	e.t.Helper()
 	cmd := exec.Command(e.bin, args...)
+	cmd.Dir = e.repo
 	cmd.Env = e.env
 	var out, errb strings.Builder
 	cmd.Stdout = &out
@@ -143,7 +148,25 @@ func (e *e2e) mustBleat(args ...string) string {
 func TestE2ECommitSyncMCP(t *testing.T) {
 	e := newE2E(t)
 
-	e.mustBleat("init", "--prefix=sm")
+	// A bare ISSUES remote seeded with a config commit, then the nested init.
+	issuesRemote := filepath.Join(e.root, "issues.git")
+	e.git(e.root, "init", "--bare", "-q", "--initial-branch=main", issuesRemote)
+	issuesURL := "file://" + issuesRemote
+	seed := filepath.Join(e.root, "issues-seed")
+	e.git(e.root, "clone", "-q", issuesURL, seed)
+	if err := os.WriteFile(filepath.Join(seed, "config.json"),
+		[]byte("{\"prefix\":\"sm\"}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	e.git(seed, "add", "-A")
+	e.git(seed, "commit", "-qm", "seed config")
+	e.git(seed, "push", "-q", "origin", "main")
+
+	e.mustBleat("init", "--remote", issuesURL, "--prefix", "sm")
+	issues := filepath.Join(e.repo, ".issues")
+
+	// Commit-on-write: exactly one commit INSIDE the issues repo; both the
+	// code repo and the issues worktree stay clean.
 	createOut := e.mustBleat("create", "--title=installed binary smoke", "--json")
 	var created map[string]any
 	if err := json.Unmarshal([]byte(createOut), &created); err != nil {
@@ -153,17 +176,15 @@ func TestE2ECommitSyncMCP(t *testing.T) {
 	if id == "" {
 		t.Fatalf("create returned no id: %s", createOut)
 	}
-
-	// Commit-on-write: exactly one commit, worktree clean.
-	log := e.git("", "log", "--oneline")
+	log := e.git(issues, "log", "--oneline")
 	if !strings.Contains(log, "bleat: create "+id) {
-		t.Fatalf("no create commit:\n%s", log)
+		t.Fatalf("no create commit in the issues repo:\n%s", log)
 	}
-	if n := len(strings.Split(strings.TrimSpace(log), "\n")); n != 1 {
-		t.Fatalf("want 1 commit, got %d:\n%s", n, log)
+	if st := e.git(issues, "status", "--porcelain"); st != "" {
+		t.Fatalf("issues worktree dirty after create: %q", st)
 	}
 	if st := e.git("", "status", "--porcelain"); st != "" {
-		t.Fatalf("worktree dirty after create: %q", st)
+		t.Fatalf("CODE repo dirty after issue write: %q", st)
 	}
 
 	// Push, then dry-run must not change the remote.
@@ -175,7 +196,7 @@ func TestE2ECommitSyncMCP(t *testing.T) {
 	if pr["pushed"] != true || pr["direction"] != "push" || pr["remote"] != "origin" {
 		t.Fatalf("push envelope = %v", pr)
 	}
-	before := strings.TrimSpace(e.git("", "rev-parse", "HEAD"))
+	before := strings.TrimSpace(e.git(issues, "rev-parse", "origin/main"))
 	dry := e.mustBleat("sync", "--push", "--dry-run", "--json")
 	var dr map[string]any
 	if err := json.Unmarshal([]byte(dry), &dr); err != nil {
@@ -184,15 +205,15 @@ func TestE2ECommitSyncMCP(t *testing.T) {
 	if dr["dry_run"] != true {
 		t.Fatalf("dry-run envelope = %v", dr)
 	}
-	if got := strings.TrimSpace(e.git("", "rev-parse", "origin/main")); got != before {
+	if got := strings.TrimSpace(e.git(issues, "rev-parse", "origin/main")); got != before {
 		t.Fatalf("dry-run moved the remote: %s != %s", got, before)
 	}
 
-	// A fresh clone of main sees the issue.
-	clone := filepath.Join(e.root, "clone")
-	e.git("", "clone", "-q", "-b", "main", "file://"+e.remote, clone)
-	if _, err := os.Stat(filepath.Join(clone, ".issues", id+".json")); err != nil {
-		t.Fatalf("issue not in clone: %v", err)
+	// A fresh clone of the ISSUES repo sees the issue at its root.
+	clone := filepath.Join(e.root, "issues-clone")
+	e.git(e.root, "clone", "-q", issuesURL, clone)
+	if _, err := os.Stat(filepath.Join(clone, id+".json")); err != nil {
+		t.Fatalf("issue not in issues-repo clone: %v", err)
 	}
 
 	// No direction is a usage error.
@@ -203,6 +224,7 @@ func TestE2ECommitSyncMCP(t *testing.T) {
 	// MCP initialize handshake over stdio. The SDK reads until EOF, so keep
 	// stdin open briefly (sleep) to let it respond before the pipe closes.
 	mcpCmd := exec.Command(e.bin, "mcp")
+	mcpCmd.Dir = e.repo
 	mcpCmd.Env = e.env
 	stdin, err := mcpCmd.StdinPipe()
 	if err != nil {

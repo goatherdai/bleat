@@ -1,6 +1,10 @@
 package bleat
 
-import "github.com/goatherdai/bleat/internal/git"
+import (
+	"fmt"
+
+	"github.com/goatherdai/bleat/internal/git"
+)
 
 // seamGit is the git backend used by the facade's git-aware operations. It is
 // a package-level seam so tests can swap in a fake; production uses ExecGit
@@ -12,16 +16,23 @@ var seamGit git.Git = git.ExecGit{}
 // per internal file write), stage ONLY .issues/ via CommitPaths, and take the
 // author from git config at the edge (ErrNoIdentity surfaces when unset).
 //
-// A store outside a git working tree skips the commit: that is file-only mode.
-// Called while the facade lock is held, so a commit cannot race an issue write.
+// Only a store that is its OWN git repository (the nested checkout) commits;
+// file-only stores skip it, and the legacy commit-into-the-code-repo path was
+// removed in N4. Called while the facade lock is held, so a commit cannot race
+// an issue write.
 func (s *Store) commitWrite(message string) error {
 	return Commit(s.s.Dir, message)
 }
 
 // Commit commits .issues/ once, for both the facade and the CLI (which uses
-// internal/store directly). A store outside a git working tree is file-only
-// and skips the commit.
+// internal/store directly). Only a store that is its OWN git repository (the
+// nested checkout) commits; file-only stores skip it and the legacy
+// commit-into-the-parent-repo path is gone (N4) — issue writes there stay
+// plain files until the repo migrates.
 func Commit(dir, message string) error {
+	if !git.IsOwnRepo(dir) {
+		return nil
+	}
 	return CommitPaths(dir, []string{"."}, message)
 }
 
@@ -43,8 +54,13 @@ func CommitPaths(dir string, paths []string, message string) error {
 
 // Sync is the package-level git sync operation used by both the CLI and the
 // facade. Callers that mutate issues must serialize it with the facade lock
-// (Store.Sync does); the CLI is single-threaded.
+// (Store.Sync does); the CLI is single-threaded. The legacy in-repo mode does
+// not sync anymore (N4): its .issues/ rode the code repo's git, and that
+// branch is removed — migrate to the nested issues repo instead.
 func Sync(dir, direction, remote string, dryRun bool) (SyncResult, error) {
+	if mode, _ := DetectMode(dir); mode == ModeLegacy {
+		return SyncResult{}, fmt.Errorf("the in-repo .issues mode is removed: migrate this store to the nested issues repo (docs/ISSUES-REPO.md, Migration)")
+	}
 	return git.Sync(seamGit, dir, direction, remote, dryRun)
 }
 

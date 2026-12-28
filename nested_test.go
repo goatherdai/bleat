@@ -634,3 +634,57 @@ func TestInitNestedGeneratesREADME(t *testing.T) {
 		t.Fatal("re-init overwrote a hand-tuned README")
 	}
 }
+
+func TestLegacyInRepoModeRemoved(t *testing.T) {
+	// N4 (bleat-2dso): a tracked in-repo .issues/ is no longer a supported
+	// mode — no commit-on-write into the code repo, no sync, doctor fails
+	// with the migration pointer.
+	repo := gitRepo(t)
+	dir := filepath.Join(repo, store.DirName)
+	if _, err := store.InitWith(dir, "bt", false); err != nil {
+		t.Fatal(err)
+	}
+	gitOut(t, repo, "add", ".issues")
+	gitOut(t, repo, "commit", "-qm", "legacy store")
+	before := gitOut(t, repo, "rev-parse", "HEAD")
+
+	s, err := Discover(repo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if mode, _ := DetectMode(s.Dir()); mode != ModeLegacy {
+		t.Fatalf("mode = %q, want legacy", mode)
+	}
+	// Writes still work but never commit into the code repo.
+	if _, err := s.Create(CreateSpec{Title: "legacy write"}, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if got := gitOut(t, repo, "rev-parse", "HEAD"); got != before {
+		t.Fatal("legacy write committed into the code repo")
+	}
+	if st := gitOut(t, repo, "status", "--porcelain"); !strings.Contains(st, ".issues/") {
+		t.Fatalf("write should sit untracked in the code repo: %q", st)
+	}
+	// Sync is refused with the migration pointer.
+	if _, err := s.Sync("push", "origin", false); err == nil ||
+		!strings.Contains(err.Error(), "removed") {
+		t.Fatalf("legacy sync err = %v, want removed-mode error", err)
+	}
+	// Doctor fails with the legacy finding.
+	rep, err := s.Doctor()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rep.Healthy {
+		t.Fatal("legacy store reported healthy")
+	}
+	found := false
+	for _, c := range rep.Checks {
+		if c.Name == "legacy_store" && c.Status == store.CheckFail {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("no legacy_store check: %+v", rep.Checks)
+	}
+}

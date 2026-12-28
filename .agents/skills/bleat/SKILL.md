@@ -9,12 +9,13 @@ Bleat stores issues as git-tracked files (`.issues/<id>.json`), one per issue.
 No server, no database. Derived state (blocked/ready/counts) is computed on
 read. The full contract is `docs/API.md` in the bleat repo.
 
-Two layouts: **file-only / legacy in-repo** (`.issues/` rides the code repo's
-git) and **nested** — `.issues/` is a checkout of its OWN git repository,
+Two layouts: **nested** — `.issues/` is a checkout of its OWN git repository,
 named by the committed code-repo pointer `.issues.json` = `{"remote": "<url>"}`;
 the issues repo's git dir lives under `~/.bleat/stores/` so it survives hard
-cleans. `bleat where --json` reports the mode (`nested` | `legacy` |
-`file-only`).
+cleans — and **file-only** (a plain directory store, no git involvement).
+The legacy in-repo layout (`.issues/` tracked by the code repo) is REMOVED:
+doctor fails it, sync refuses it — migrate to nested. `bleat where --json`
+reports the mode (`nested` | `legacy` | `file-only`).
 
 **Bleat is not bd.** Do not run `bd` commands against a bleat store or vice
 versa. They coexist: beads uses `.beads/`, bleat uses `.issues/`. Check which
@@ -85,12 +86,13 @@ bleat prime                 # workflow context block
 - `--limit`: negative/non-numeric → exit 2; `0` = unlimited.
 - Memories (`bleat remember/recall/memories/forget`) are gitignored by
   default (`.issues/.gitignore`); `track_memories` config opts in.
-- Legacy/file-only: commit `.issues/` changes with your work; races resolve
-  via normal git pull/rebase — file-per-issue keeps merges small. Nested:
-  every mutation already commits INSIDE `.issues/` (commit-per-mutation,
-  scoped); the code repo stays clean — publish with `bleat sync --push`,
-  never by committing `.issues/` in the code repo. Conflicting pulls abort
-  losslessly (resolve deliberately, then retry).
+- Nested: every mutation already commits INSIDE `.issues/`
+  (commit-per-mutation, scoped); the code repo stays clean — publish with
+  `bleat sync --push`, never by committing `.issues/` in the code repo.
+  Conflicting pulls abort losslessly (resolve deliberately, then retry).
+- File-only (no git): plain files; nothing commits and `bleat sync` errors.
+- A store the code repo still TRACKS is legacy (removed): `bleat doctor`
+  fails it and `sync` refuses — follow docs/ISSUES-REPO.md, Migration.
 - Migration from beads is ONE-TIME and input-only: `bleat import <bd-export.jsonl>`
   (use a full `bd export --all`, never the lossy passive file). See
   `docs/MIGRATION.md`.

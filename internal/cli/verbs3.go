@@ -135,13 +135,17 @@ func (e *Env) cmdDoctor(f *flags) int {
 	if err != nil {
 		return e.fail(err)
 	}
-	if mode, _ := bleat.DetectMode(e.Store.Dir); mode == bleat.ModeNested {
+	switch mode, _ := bleat.DetectMode(e.Store.Dir); mode {
+	case bleat.ModeNested:
 		checks, err := bleat.NestedChecks(e.Store.Dir)
 		if err != nil {
 			return e.fail(err)
 		}
 		rep.Checks = append(rep.Checks, checks...)
 		rep.Healthy = rep.Failed() == 0
+	case bleat.ModeLegacy:
+		rep.Checks = append(rep.Checks, bleat.LegacyCheck())
+		rep.Healthy = false
 	}
 	code := 0
 	if !rep.Healthy {

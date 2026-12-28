@@ -37,8 +37,8 @@ func Sync(g Git, dir, direction, remote string, dryRun bool) (SyncResult, error)
 	if direction != "push" && direction != "pull" && direction != "all" {
 		return SyncResult{}, fmt.Errorf("sync direction must be push, pull or all")
 	}
-	if !IsRepo(dir) {
-		return SyncResult{}, errors.New("bleat sync: no git repository found")
+	if !IsOwnRepo(dir) {
+		return SyncResult{}, errors.New("bleat sync: the store is not its own git repository (nested mode; run 'bleat init --remote')")
 	}
 	if remote == "" {
 		remote = "origin"

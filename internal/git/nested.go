@@ -169,3 +169,30 @@ func DirtyPaths(dir string, paths []string) bool {
 	out, err := ExecGit{}.run(dir, "status", args...)
 	return err == nil && strings.TrimSpace(out) != ""
 }
+
+// IsOwnRepo reports whether dir is the ROOT of its own git repository
+// (rev-parse --show-toplevel from dir resolves to dir itself) — the nested
+// checkout shape. A store that merely sits INSIDE a bigger repo (the removed
+// legacy in-repo layout) or outside any repo is not its own.
+func IsOwnRepo(dir string) bool {
+	out, err := ExecGit{}.run(dir, "rev-parse", "rev-parse", "--show-toplevel")
+	if err != nil {
+		return false
+	}
+	top := strings.TrimSpace(out)
+	if top == "" {
+		return false
+	}
+	abs, err := filepath.Abs(dir)
+	if err != nil {
+		return false
+	}
+	// git prints a canonical (symlink-resolved) path; compare both spellings.
+	if top == abs {
+		return true
+	}
+	if resolved, err := filepath.EvalSymlinks(abs); err == nil && top == resolved {
+		return true
+	}
+	return false
+}

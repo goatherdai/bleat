@@ -209,13 +209,17 @@ func (s *Store) Doctor() (*DoctorReport, error) {
 	if err != nil {
 		return nil, err
 	}
-	if mode, _ := DetectMode(s.Dir()); mode == ModeNested {
+	switch mode, _ := DetectMode(s.Dir()); mode {
+	case ModeNested:
 		checks, err := NestedChecks(s.Dir())
 		if err != nil {
 			return nil, err
 		}
 		rep.Checks = append(rep.Checks, checks...)
 		rep.Healthy = rep.Failed() == 0
+	case ModeLegacy:
+		rep.Checks = append(rep.Checks, LegacyCheck())
+		rep.Healthy = false
 	}
 	return rep, nil
 }

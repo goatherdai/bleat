@@ -71,6 +71,9 @@ func (e *Env) cmdInit(f *flags, operands []string) int {
 		return 0
 	}
 	fmt.Fprintf(e.Stdout, "Initialized bleat store at %s (prefix: %s)\n", st.Dir(), cfg.Prefix)
+	if !nested && bleatDir == "" && git.MainWorktree(e.Cwd) != "" {
+		fmt.Fprintf(e.Stdout, "tip: inside a git repo, 'bleat init --remote <url>' creates the nested issues repo (git-native sync)\n")
+	}
 	return 0
 }
 

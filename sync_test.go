@@ -9,30 +9,46 @@ import (
 	"time"
 
 	"github.com/goatherdai/bleat/internal/git"
+	"github.com/goatherdai/bleat/internal/store"
 )
 
-func gitRepoStore(t *testing.T) (*Store, string, git.Git) {
+// nestedRepoStore builds the N4+ git-native shape: a code repo whose .issues/
+// is a checkout of its own seeded issues repo. Returns the facade store, the
+// code repo path, the exec adapter and the issues bare remote's file:// URL.
+func nestedRepoStore(t *testing.T) (*Store, string, git.Git, string) {
 	t.Helper()
-	t.Setenv("GIT_CONFIG_COUNT", "1")
-	t.Setenv("GIT_CONFIG_KEY_0", "core.autocrlf")
-	t.Setenv("GIT_CONFIG_VALUE_0", "false")
+	t.Setenv("BLEAT_HOME", t.TempDir())
 	root := t.TempDir()
-	repo := filepath.Join(root, "repo")
 	g := git.ExecGit{}
-	if err := g.Init(repo, false, "main"); err != nil {
+
+	// A bare issues remote seeded with a config commit (so clones track main).
+	bare := filepath.Join(root, "issues.git")
+	if err := g.Init(bare, true, "main"); err != nil {
 		t.Fatal(err)
 	}
-	for _, kv := range [][2]string{{"user.name", "Seam Bot"}, {"user.email", "seam@example.invalid"}} {
-		cmd := exec.Command("git", "-C", repo, "config", "--local", kv[0], kv[1])
-		if out, err := cmd.CombinedOutput(); err != nil {
-			t.Fatalf("git config %s: %v: %s", kv[0], err, out)
-		}
+	url := "file://" + bare
+	seed := filepath.Join(root, "seed")
+	if err := g.Clone(url, seed); err != nil {
+		t.Fatal(err)
 	}
-	s, err := Init(filepath.Join(repo, ".issues"), "tst")
+	bot := git.Author{Name: "Seed Bot", Email: "seed@example.invalid"}
+	if err := os.WriteFile(filepath.Join(seed, "config.json"),
+		[]byte("{\n  \"prefix\": \"tst\"\n}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := g.CommitAll(seed, "seed config", bot); err != nil {
+		t.Fatal(err)
+	}
+	if err := g.Push(seed, "origin", "main"); err != nil {
+		t.Fatal(err)
+	}
+
+	repo := gitRepo(t)
+	s, err := InitNested(repo, url, "", false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return s, repo, g
+	return s, repo, g, url
 }
 
 func gitRaw(t *testing.T, dir string, args ...string) string {
@@ -40,60 +56,56 @@ func gitRaw(t *testing.T, dir string, args ...string) string {
 	cmd := exec.Command("git", append([]string{"-C", dir}, args...)...)
 	out, err := cmd.CombinedOutput()
 	if err != nil {
-		t.Fatalf("git %v: %v: %s", args, err, out)
+		t.Fatalf("git %v: %v %s", args, err, out)
 	}
 	return string(out)
 }
 
+// TestCommitOnWrite: one scoped commit per mutation, inside the ISSUES repo —
+// never the code repo.
 func TestCommitOnWrite(t *testing.T) {
-	s, repo, g := gitRepoStore(t)
+	s, repo, _, _ := nestedRepoStore(t)
+	issues := s.Dir()
+
 	iss, err := s.Create(CreateSpec{Title: "committed issue"}, time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}
-	log := gitRaw(t, repo, "log", "--oneline")
+	log := gitRaw(t, issues, "log", "--oneline")
 	if !strings.Contains(log, "bleat: create "+iss.ID) {
 		t.Fatalf("no create commit: %s", log)
 	}
-	st, err := g.Status(repo)
-	if err != nil || !st.Clean {
-		t.Fatalf("worktree dirty after write: %+v %v", st, err)
+	if st := gitRaw(t, issues, "status", "--porcelain"); strings.TrimSpace(st) != "" {
+		t.Fatalf("issues worktree dirty after write: %q", st)
 	}
-	if tree := gitRaw(t, repo, "ls-tree", "-r", "--name-only", "HEAD"); !strings.Contains(tree, ".issues/"+iss.ID+".json") {
+	if tree := gitRaw(t, issues, "ls-tree", "-r", "--name-only", "HEAD"); !strings.Contains(tree, iss.ID+".json") {
 		t.Fatalf("issue not committed: %s", tree)
+	}
+	// The CODE repo never sees issue churn.
+	if st := gitRaw(t, repo, "status", "--porcelain"); strings.TrimSpace(st) != "" {
+		t.Fatalf("code repo dirty after issue write: %q", st)
 	}
 
 	if _, err := s.AddComment(iss, "agent", "hello", time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	log = gitRaw(t, repo, "log", "--oneline")
+	log = gitRaw(t, issues, "log", "--oneline")
 	if !strings.Contains(log, "bleat: comment "+iss.ID) {
 		t.Fatalf("no comment commit: %s", log)
 	}
-	if n := len(strings.Split(strings.TrimSpace(log), "\n")); n != 2 {
-		t.Fatalf("want one commit per mutation, got %d: %s", n, log)
+	creates := strings.Count(log, "bleat: create ") + strings.Count(log, "bleat: comment ")
+	if creates != 2 {
+		t.Fatalf("want one commit per mutation, got %d: %s", creates, log)
 	}
 }
 
+// TestSyncPushPullAndDryRun: sync moves the ISSUES repo only; a second
+// checkout of the same issues repo is the "other writer".
 func TestSyncPushPullAndDryRun(t *testing.T) {
-	s, repo, g := gitRepoStore(t)
-	// The first commit must exist before a branch can be pushed.
-	if _, err := s.Create(CreateSpec{Title: "initial"}, time.Now()); err != nil {
-		t.Fatal(err)
-	}
-	bare := filepath.Join(filepath.Dir(repo), "remote.git")
-	if err := g.Init(bare, true, "main"); err != nil {
-		t.Fatal(err)
-	}
-	url := "file://" + bare
-	gitRaw(t, repo, "remote", "add", "origin", url)
-	if err := g.Push(repo, "origin", "main"); err != nil {
-		t.Fatal(err)
-	}
-	gitRaw(t, repo, "fetch", "origin")
-	gitRaw(t, repo, "branch", "--set-upstream-to=origin/main", "main")
+	s, repo, g, url := nestedRepoStore(t)
+	issues := s.Dir()
+	preCreate := strings.TrimSpace(gitRaw(t, issues, "rev-parse", "origin/main"))
 
-	// A second committed mutation leaves one commit to push.
 	iss, err := s.Create(CreateSpec{Title: "pushed issue"}, time.Now())
 	if err != nil {
 		t.Fatal(err)
@@ -106,9 +118,8 @@ func TestSyncPushPullAndDryRun(t *testing.T) {
 	if !dry.DryRun || !dry.Pushed || dry.Before != dry.After {
 		t.Fatalf("dry run = %+v", dry)
 	}
-	before := gitRaw(t, bare, "rev-parse", "HEAD")
-	if strings.TrimSpace(before) != strings.TrimSpace(gitRaw(t, repo, "rev-parse", "HEAD~1")) {
-		t.Fatal("dry run moved the remote")
+	if got := strings.TrimSpace(gitRaw(t, issues, "rev-parse", "origin/main")); got != preCreate {
+		t.Fatalf("dry run moved the remote: %s != %s", got, preCreate)
 	}
 
 	res, err := s.Sync("push", "origin", false)
@@ -118,25 +129,27 @@ func TestSyncPushPullAndDryRun(t *testing.T) {
 	if !res.Pushed || res.Direction != "push" || res.Remote != "origin" {
 		t.Fatalf("push result = %+v", res)
 	}
-	clone := filepath.Join(filepath.Dir(repo), "clone")
+	// A fresh clone of the ISSUES repo sees the issue file.
+	clone := filepath.Join(filepath.Dir(repo), "issues-clone")
 	if err := g.Clone(url, clone); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := os.Stat(filepath.Join(clone, ".issues", iss.ID+".json")); err != nil {
+	if _, err := os.Stat(filepath.Join(clone, iss.ID+".json")); err != nil {
 		t.Fatalf("issue not in remote clone: %v", err)
 	}
+	if st := gitRaw(t, repo, "status", "--porcelain"); strings.TrimSpace(st) != "" {
+		t.Fatalf("code repo dirty after sync: %q", st)
+	}
 
-	// Another writer pushes a new issue; pull brings it into the store.
+	// Another checkout of the same issues repo pushes a new issue; pull
+	// brings it into the store.
 	other := filepath.Join(filepath.Dir(repo), "other")
 	if err := g.Clone(url, other); err != nil {
 		t.Fatal(err)
 	}
 	gitRaw(t, other, "config", "--local", "user.name", "Other Bot")
 	gitRaw(t, other, "config", "--local", "user.email", "other@example.invalid")
-	otherStore, err := Init(filepath.Join(other, ".issues"), "tst")
-	if err != nil {
-		t.Fatal(err)
-	}
+	otherStore := &Store{s: &store.Store{Dir: other}}
 	otherIss, err := otherStore.Create(CreateSpec{Title: "from other"}, time.Now())
 	if err != nil {
 		t.Fatal(err)

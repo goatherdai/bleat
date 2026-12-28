@@ -65,6 +65,11 @@ func primeText(prefix string, issueCount int, mems []*store.Memory, mode bleat.S
 		b.WriteString("3. Publish the issues repo: `bleat sync --push`. Publish the code: `git push`.\n")
 		b.WriteString("   The two are INDEPENDENT — each needs its own explicit authority.\n")
 		b.WriteString("4. Report a handoff: what changed, what was validated, what remains.\n")
+	} else if mode == bleat.ModeLegacy {
+		b.WriteString("3. THIS STORE IS LEGACY (the code repo still tracks .issues/) — the mode is\n")
+		b.WriteString("   REMOVED. Issue writes no longer commit and sync is refused: migrate to\n")
+		b.WriteString("   the nested issues repo (docs/ISSUES-REPO.md, Migration) first.\n")
+		b.WriteString("4. Report a handoff: what changed, what was validated, what remains.\n")
 	} else {
 		b.WriteString("3. `git status` — review what changed and commit in logical chunks.\n")
 		b.WriteString("4. Report a handoff: what changed, what was validated, what remains. `git push`\n")

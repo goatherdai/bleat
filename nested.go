@@ -293,6 +293,18 @@ func inheritIdentity(from, to string) error {
 	return nil
 }
 
+// LegacyCheck is the single doctor finding for a legacy in-repo store (the
+// mode N4 removed): it FAILS loudly with the migration pointer so an
+// unmigrated repo sees a clear signal instead of silently uncommitted issue
+// writes.
+func LegacyCheck() store.Check {
+	return store.Check{
+		Name:    "legacy_store",
+		Status:  store.CheckFail,
+		Details: "the in-repo .issues mode is removed: the code repo still tracks .issues/ — migrate to the nested issues repo (docs/ISSUES-REPO.md, Migration)",
+	}
+}
+
 // NestedChecks runs the doctor checks for a nested-mode store (the plain
 // store doctor runs first; these are appended). Pointer, ignore line,
 // checkout, origin and a detached HEAD fail; a non-main branch, no upstream
