@@ -570,8 +570,11 @@ func TestSyncPullConflictAbortsLosslessly(t *testing.T) {
 		t.Fatalf("conflict pull err = %v, want KindConflict", err)
 	}
 	// Lossless: B's file content unchanged, worktree clean, no rebase left.
+	// Line endings are normalized for the comparison: git's autocrlf (windows
+	// default) rewrites worktree bytes on checkout while the committed
+	// content stays identical — the abort guarantee is about CONTENT.
 	after, err := os.ReadFile(filepath.Join(issuesB, "bt-clash.json"))
-	if err != nil || string(before) != string(after) {
+	if err != nil || normEOL(string(before)) != normEOL(string(after)) {
 		t.Fatalf("store mutated by aborted pull: %v / %q vs %q", err, before, after)
 	}
 	if out := gitOut(t, issuesB, "status", "--porcelain"); strings.TrimSpace(out) != "" {

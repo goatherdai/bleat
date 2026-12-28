@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/goatherdai/bleat/internal/git"
@@ -39,3 +40,9 @@ func gitOut(t *testing.T, dir string, args ...string) string {
 }
 
 var _ = os.Getenv // keep os linked while helpers evolve
+
+// normEOL strips CR so content comparisons are independent of git's
+// autocrlf worktree rewriting on windows.
+func normEOL(s string) string {
+	return strings.ReplaceAll(s, "\r\n", "\n")
+}

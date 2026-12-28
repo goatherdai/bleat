@@ -260,7 +260,9 @@ func TestE2ENestedTwoClonesSync(t *testing.T) {
 	if code != 1 || !strings.Contains(errb, "conflict") {
 		t.Fatalf("bob conflict pull: exit %d, stderr %q", code, errb)
 	}
-	if after := readFile(t, filepath.Join(listB, "bt-clash.json")); after != beforeClash {
+	// Content comparison (CR normalized): git's autocrlf rewrites worktree
+	// bytes on windows while the committed content stays identical.
+	if after := readFile(t, filepath.Join(listB, "bt-clash.json")); strings.ReplaceAll(after, "\r\n", "\n") != strings.ReplaceAll(beforeClash, "\r\n", "\n") {
 		t.Fatal("aborted conflict pull mutated bob's store")
 	}
 	if st := nestedGit(t, listB, "status", "--porcelain"); strings.TrimSpace(st) != "" {
