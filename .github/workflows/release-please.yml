@@ -90,11 +90,16 @@ jobs:
           go build -trimpath -ldflags "$ldflags" -o "$out" ./cmd/bleat
           ls -l "$out"
           # Assert the -X targets still exist: a cross-compiled binary cannot
-          # run on the runner, but `go tool nm` reads any GOOS. This fails loudly
-          # if the stamped variable is renamed, instead of shipping a release
-          # binary that silently prints the default version.
-          go tool nm "$out" | grep -q 'internal/cli\.version' \
-            || { echo "::error::ldflags symbol internal/cli.version missing from $out"; exit 1; }
+          # run on the runner, but `go tool nm` reads any GOOS — NOT from a
+          # stripped binary though (-s -w removes the symbol section, so nm
+          # on "$out" itself always failed). Check an UNSTRIPPED side build
+          # instead; it lives outside dist/ so it is never uploaded. This
+          # fails loudly if the stamped variable is renamed, instead of
+          # shipping a release binary that silently prints the default
+          # version.
+          go build -trimpath -o "$RUNNER_TEMP/bleat-nm" ./cmd/bleat
+          go tool nm "$RUNNER_TEMP/bleat-nm" | grep -q 'internal/cli\.version' \
+            || { echo "::error::ldflags symbol internal/cli.version missing (checked unstripped $RUNNER_TEMP/bleat-nm)"; exit 1; }
 
       - uses: actions/upload-artifact@v4
         with:
