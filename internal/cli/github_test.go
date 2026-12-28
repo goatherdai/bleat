@@ -23,13 +23,24 @@ import (
 
 // fakeIssue is one simulated remote issue.
 type fakeIssue struct {
-	ID       int
-	Number   int
-	State    string
-	Title    string
-	Body     string
-	Labels   []string
-	Assignee string
+	ID        int
+	Number    int
+	State     string
+	Title     string
+	Body      string
+	Labels    []string
+	Assignee  string
+	Author    string // pull: issue creator login
+	CreatedAt string // pull: issue creation timestamp
+	ClosedAt  string // pull: issue closure timestamp
+	Locked    bool   // pull: locked issues are skipped with a warning
+}
+
+// fakeCommentMeta carries the pull-relevant fields of one remote comment,
+// aligned by index with the fakeGH comment bodies.
+type fakeCommentMeta struct {
+	Author    string
+	CreatedAt string
 }
 
 // fakeGH is a tiny in-memory GitHub issues API sufficient for the push verb.
@@ -37,8 +48,9 @@ type fakeGH struct {
 	mu       sync.Mutex
 	owner    string
 	name     string
-	issues   map[int]*fakeIssue // by number
-	comments map[int][]string   // number -> comment bodies
+	issues   map[int]*fakeIssue        // by number
+	comments map[int][]string          // number -> comment bodies
+	cmeta    map[int][]fakeCommentMeta // number -> per-comment author/created_at
 	nextID   int
 	nextNum  int
 
@@ -75,6 +87,7 @@ func newFakeGH(t *testing.T) *fakeGH {
 		owner: "acme", name: "widget",
 		issues:   map[int]*fakeIssue{},
 		comments: map[int][]string{},
+		cmeta:    map[int][]fakeCommentMeta{},
 		patches:  map[int]int{},
 		nextID:   100, nextNum: 0,
 	}
@@ -88,7 +101,11 @@ func newFakeGH(t *testing.T) *fakeGH {
 func (f *fakeGH) addIssue(number int, title, body, state string) *fakeIssue {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	iss := &fakeIssue{ID: 1000 + number, Number: number, Title: title, Body: body, State: state}
+	iss := &fakeIssue{ID: 1000 + number, Number: number, Title: title, Body: body, State: state,
+		Author: "gh-user", CreatedAt: "2026-01-01T00:00:00Z"}
+	if state == "closed" {
+		iss.ClosedAt = "2026-01-02T00:00:00Z"
+	}
 	f.issues[number] = iss
 	if number > f.nextNum {
 		f.nextNum = number
@@ -97,9 +114,15 @@ func (f *fakeGH) addIssue(number int, title, body, state string) *fakeIssue {
 }
 
 func (f *fakeGH) addComment(number int, body string) {
+	f.addCommentBy(number, body, "gh-user", "2026-01-05T00:00:00Z")
+}
+
+// addCommentBy seeds a comment with its author and timestamp (pull).
+func (f *fakeGH) addCommentBy(number int, body, author, createdAt string) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.comments[number] = append(f.comments[number], body)
+	f.cmeta[number] = append(f.cmeta[number], fakeCommentMeta{Author: author, CreatedAt: createdAt})
 }
 
 func (f *fakeGH) issueJSON(iss *fakeIssue) map[string]any {
@@ -111,16 +134,26 @@ func (f *fakeGH) issueJSON(iss *fakeIssue) map[string]any {
 	if iss.Assignee != "" {
 		assignee = map[string]string{"login": iss.Assignee}
 	}
+	assignees := make([]map[string]string, 0, 1)
+	if iss.Assignee != "" {
+		assignees = append(assignees, map[string]string{"login": iss.Assignee})
+	}
 	return map[string]any{
-		"id":       iss.ID,
-		"node_id":  fmt.Sprintf("node-%d", iss.ID),
-		"number":   iss.Number,
-		"html_url": fmt.Sprintf("https://github.com/%s/%s/issues/%d", f.owner, f.name, iss.Number),
-		"state":    iss.State,
-		"title":    iss.Title,
-		"body":     iss.Body,
-		"labels":   labs,
-		"assignee": assignee,
+		"id":         iss.ID,
+		"node_id":    fmt.Sprintf("node-%d", iss.ID),
+		"number":     iss.Number,
+		"html_url":   fmt.Sprintf("https://github.com/%s/%s/issues/%d", f.owner, f.name, iss.Number),
+		"state":      iss.State,
+		"title":      iss.Title,
+		"body":       iss.Body,
+		"labels":     labs,
+		"assignee":   assignee,
+		"assignees":  assignees,
+		"locked":     iss.Locked,
+		"comments":   len(f.comments[iss.Number]),
+		"user":       map[string]string{"login": iss.Author},
+		"created_at": iss.CreatedAt,
+		"closed_at":  iss.ClosedAt,
 	}
 }
 
@@ -227,7 +260,12 @@ func (f *fakeGH) handle(w http.ResponseWriter, r *http.Request) {
 			}
 			out := make([]map[string]any, 0, len(f.comments[num]))
 			for i, cb := range f.comments[num] {
-				out = append(out, map[string]any{"id": i + 1, "body": cb})
+				c := map[string]any{"id": i + 1, "body": cb, "user": map[string]string{"login": "gh-user"}, "created_at": "2026-01-05T00:00:00Z"}
+				if i < len(f.cmeta[num]) && f.cmeta[num][i].Author != "" {
+					c["user"] = map[string]string{"login": f.cmeta[num][i].Author}
+					c["created_at"] = f.cmeta[num][i].CreatedAt
+				}
+				out = append(out, c)
 			}
 			writeJSON(w, http.StatusOK, out)
 			return
@@ -238,6 +276,7 @@ func (f *fakeGH) handle(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		f.comments[num] = append(f.comments[num], body.Body)
+		f.cmeta[num] = append(f.cmeta[num], fakeCommentMeta{})
 		f.commentPosts++
 		writeJSON(w, http.StatusCreated, map[string]any{"id": len(f.comments[num]), "body": body.Body})
 

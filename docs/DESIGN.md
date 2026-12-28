@@ -329,6 +329,13 @@ package). Beyond the D1–D6 record, the pull planner settles:
   the local refinement never reads as a change and is never clobbered;
   close reasons parse from the body or default to `closed on GitHub`.
 
+### Status
+
+Phases 1–4 are IMPLEMENTED (`bleat-c6zm`, `bleat-jpxd`, `bleat-zgvl`,
+`bleat-qabl`): the engine in `internal/remotesync`, the facade surface, and
+the `github pull [--dry-run]` verb with the envelopes above. Phase 5 (this
+section + the API.md pull contract) is kept current with the implementation.
+
 ### Implementation phases (children of `bleat-lo6d`)
 
 1. `Remote` port + GitHub adapter + fake, facade-first sync package.

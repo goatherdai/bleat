@@ -251,6 +251,7 @@ func (e *Env) usage() {
 	fmt.Fprintln(e.Stderr, "  memories [keyword]                   list memories")
 	fmt.Fprintln(e.Stderr, "  prime | doctor | stats | where | version")
 	fmt.Fprintln(e.Stderr, "  github push [--dry-run] [--repo=o/n]  mirror issues to GitHub")
+	fmt.Fprintln(e.Stderr, "  github pull [--dry-run] [--repo=o/n]  reconcile GitHub edits back into bleat")
 	fmt.Fprintln(e.Stderr, "  sync --push|--pull|--all [--remote]   git push/pull (--dry-run)")
 	fmt.Fprintln(e.Stderr, "  import <file.jsonl> | export [file]  JSONL interchange")
 	fmt.Fprintln(e.Stderr, "  mcp                                  MCP server over stdio")

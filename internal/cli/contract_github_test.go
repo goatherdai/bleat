@@ -84,4 +84,27 @@ func TestGithubEnvelopesAlphabetical(t *testing.T) {
 	apply := h.mustRun(t, "github", "push", "--repo", "acme/widget", "--json")
 	assertAlphabetical(t, apply)
 	assertAlphaDeep(t, apply)
+
+	// The pull envelopes (M7) obey the same rule: dry-run and apply, with
+	// nested actions/results/conflicts all alphabetical.
+	mux2 := http.NewServeMux()
+	mux2.HandleFunc("/repos/acme/widget/issues", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodGet {
+			_, _ = w.Write([]byte(`[]`))
+			return
+		}
+		w.WriteHeader(http.StatusCreated)
+		_, _ = w.Write([]byte(`{"id":1,"number":1,"html_url":"https://github.com/acme/widget/issues/1","state":"open","title":"One","body":"","labels":[]}`))
+	})
+	srv2 := httptest.NewServer(mux2)
+	defer srv2.Close()
+	t.Setenv("BLEAT_GITHUB_API_BASE", srv2.URL)
+
+	pdry := h.mustRun(t, "github", "pull", "--dry-run", "--repo", "acme/widget", "--json")
+	assertAlphabetical(t, pdry)
+	assertAlphaDeep(t, pdry)
+
+	papply := h.mustRun(t, "github", "pull", "--repo", "acme/widget", "--json")
+	assertAlphabetical(t, papply)
+	assertAlphaDeep(t, papply)
 }

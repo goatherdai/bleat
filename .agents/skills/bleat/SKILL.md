@@ -39,6 +39,7 @@ bleat search "query" --json # title+id substring, all statuses, default 50 silen
 bleat stats --json
 bleat doctor --json         # store integrity; exit 1 only on fail
 bleat github push --dry-run --repo o/n --json   # preview GitHub mirror (same plan apply runs)
+bleat github pull --dry-run --repo o/n --json   # preview GitHub reconciliation (same plan; conflicts abort atomically)
 bleat init --remote <url>   # nested mode: write pointer + materialize .issues/
 bleat init                  # re-materialize a pointer-only checkout (fresh clone, clean -fdx)
 bleat sync --push           # publish the issues repo (nested mode; git push publishes code)

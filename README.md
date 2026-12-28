@@ -21,7 +21,7 @@ bleat has its own command surface and its own JSON contract — see
 [`docs/API.md`](docs/API.md). It is inspired by `bd` but is not a clone and does not aim for
 beads interoperability or parity: it can coexist with beads, and a one-time `bleat import`
 of a bd JSONL export is the only migration bridge (input-only). Optional
-one-way push sync to GitHub issues.
+two-way GitHub sync (push a mirror, pull GitHub edits back).
 
 ## Install
 
@@ -105,6 +105,7 @@ branch is immediately the single shared state.
 | `import <file.jsonl>` | one-time bd/bleat JSONL import |
 | `export [file]` | bleat JSONL to a file or stdout |
 | `github push [--dry-run] [--repo o/n]` | mirror issues to GitHub issues |
+| `github pull [--dry-run] [--repo o/n]` | reconcile GitHub edits back into bleat (two-way sync) |
 | `mcp` | native MCP server over stdio (see [`docs/MCP.md`](docs/MCP.md)) |
 | `version` | print the version |
 
@@ -114,21 +115,33 @@ store. Exception: `mcp` takes only `--actor` — every other verb flag
 usage, as everywhere). Full flag lists and every output shape live in
 [`docs/API.md`](docs/API.md) — it is the authoritative contract.
 
-## GitHub mirror (one-way push)
+## GitHub sync (push + pull)
 
 ```sh
-GITHUB_TOKEN=ghp_… bleat github push                 # default repo from origin
+GITHUB_TOKEN=ghp_… bleat github push                 # mirror every issue to GitHub
 bleat github push --repo owner/name --dry-run        # preview the exact plan
+bleat github pull                                    # reconcile GitHub edits back
+bleat github pull --dry-run                          # preview merges, adoptions, conflicts
 ```
 
-- **The repository is the source of truth.** Push is one-way only; you never
-  edit issues on GitHub and pull them back.
+- **Push mirrors bleat to GitHub; pull reconciles GitHub back into bleat.**
+  Pull runs a field-level 3-way merge against the last-pushed snapshot
+  (`metadata.sync.base`): a field changed on one side wins, identical changes
+  converge, and a field changed differently on both sides is reported as a
+  per-field conflict — apply is ATOMIC: any conflict writes nothing and
+  exits 1 with the conflicts array; resolve and re-run.
+- **GitHub-only issues are adopted** as new bleat issues (remote title, body
+  sections, labels, first assignee, timestamps and author preserved); comments
+  written on GitHub become bleat comments once (deduped by the sync bookmark).
+  Locked or deleted/transferred remotes are skipped with warnings.
 - **Idempotent and resume-safe.** Each issue's content hash and sync bookmark
   (`metadata.sync`) ride in the issue file itself, so re-running skips
-  unchanged issues and resumes an aborted push where it stopped.
+  unchanged issues, pull twice is a no-op, and an aborted run resumes where
+  it stopped.
 - **Auth** comes from `GITHUB_TOKEN` or `GH_TOKEN`.
 - **`--dry-run` previews the exact apply plan** (would create / update / skip /
-  comment) and writes nothing — no GitHub writes, no local writes.
+  comment, plus any conflicts) and writes nothing — no GitHub writes, no
+  local writes.
 
 ## MCP server
 
