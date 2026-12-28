@@ -1,5 +1,29 @@
 # Changelog
 
+## [2.0.0](https://github.com/goatherdai/bleat/compare/v1.4.0...v2.0.0) (2026-12-28)
+
+
+### ⚠ BREAKING CHANGES
+
+* the canonical-store mode is removed (--canonical flag, repo_id, the ~/.bleat/config.json registry, location/needs_sync envelope fields); the issues remote URL is the identity. the legacy in-repo .issues/ mode is removed - doctor fails tracked stores and sync refuses them with the migration pointer; migrate per docs/ISSUES-REPO.md. yaah must migrate before upgrading.
+
+### Features
+
+* nested issues repository layout (epic bleat-me5n) ([53a490b](https://github.com/goatherdai/bleat/commit/53a490b97af95db6a3cee4eb98c3e7583d9673e2))
+* structured GitHub linkage schema (M7-ready) before yaah re-push ([#25](https://github.com/goatherdai/bleat/issues/25)) ([14cf5e6](https://github.com/goatherdai/bleat/commit/14cf5e6ae481d4194d1f5309e4da278b1d280e00))
+
+
+### Bug Fixes
+
+* bleat sync targets the canonical write store (bleat-wa4q) ([#27](https://github.com/goatherdai/bleat/issues/27)) ([528ca73](https://github.com/goatherdai/bleat/commit/528ca7321ea3276045f5c7f131670bc91d8445b3))
+* **github:** make the mirror canonical-aware (bleat-2djh) ([#28](https://github.com/goatherdai/bleat/issues/28)) ([8ff0838](https://github.com/goatherdai/bleat/commit/8ff0838e80386149bef3c066aadae2fb768c0eea))
+
+
+### Documentation
+
+* nested issues repo design (ISSUES-REPO.md, epic bleat-me5n) ([fceb767](https://github.com/goatherdai/bleat/commit/fceb7673ffb3405af085b93328254a1eeb864fa5))
+* README describes the nested issues-repo layout ([c881a0e](https://github.com/goatherdai/bleat/commit/c881a0ee96c5a6858c90dd2c20d9b97f13e9d06f))
+
 ## [1.4.0](https://github.com/goatherdai/bleat/compare/v1.3.1...v1.4.0) (2026-12-07)
 
 
