@@ -669,37 +669,6 @@ func TestGithubMissingToken(t *testing.T) {
 
 // TestGithubClientRateLimitRetry: a 429 with Retry-After is waited out once and
 // retried, without a real sleep.
-func TestGithubClientRateLimitRetry(t *testing.T) {
-	var hits int
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method == http.MethodPost {
-			hits++
-			if hits == 1 {
-				w.Header().Set("Retry-After", "5")
-				writeJSON(w, http.StatusTooManyRequests, map[string]string{"message": "rate limited"})
-				return
-			}
-		}
-		writeJSON(w, http.StatusCreated, map[string]any{"number": 1, "id": 11, "html_url": "https://github.com/acme/widget/issues/1"})
-	}))
-	defer srv.Close()
-
-	c := newGHClient("tok", srv.URL)
-	var slept time.Duration
-	c.sleep = func(d time.Duration) { slept = d }
-	iss, err := c.createIssue(t.Context(), "acme/widget", ghPayload{Title: "x"})
-	if err != nil {
-		t.Fatalf("createIssue after retry: %v", err)
-	}
-	if iss.Number != 1 || hits != 2 {
-		t.Fatalf("retry did not recover: number=%d hits=%d", iss.Number, hits)
-	}
-	if slept != 5*time.Second {
-		t.Fatalf("slept = %v, want 5s (bounded wait)", slept)
-	}
-}
-
-// TestGithubUsageErrors: subcommand and repo validation exit 2/1.
 func TestGithubUsageErrors(t *testing.T) {
 	newFakeGH(t)
 	e, _, _ := ghEnv(t)
@@ -909,24 +878,6 @@ func TestGithubParseRepoURL(t *testing.T) {
 	}
 	if _, ok := normalizeRepo("/x"); ok {
 		t.Fatalf("normalizeRepo accepted %q", "/x")
-	}
-}
-
-// TestGithubParseIssueRef pins issue-number extraction from URLs.
-func TestGithubParseIssueRef(t *testing.T) {
-	owner, num, ok := parseIssueRef("https://github.com/acme/widget/issues/123")
-	if !ok || owner != "acme/widget" || num != 123 {
-		t.Fatalf("parseIssueRef html = %q,%d,%v", owner, num, ok)
-	}
-	owner, num, ok = parseIssueRef("https://api.github.com/repos/acme/widget/issues/9")
-	if !ok || owner != "acme/widget" || num != 9 {
-		t.Fatalf("parseIssueRef api = %q,%d,%v", owner, num, ok)
-	}
-	if _, _, ok := parseIssueRef("https://github.com/acme/widget/pull/5"); ok {
-		t.Fatalf("parseIssueRef should reject a non-issue URL")
-	}
-	if _, _, ok := parseIssueRef("https://gitlab.com/acme/widget/issues/5"); ok {
-		t.Fatalf("parseIssueRef should reject a foreign host")
 	}
 }
 

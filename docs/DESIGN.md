@@ -112,8 +112,8 @@ consumers can embed the core as a library. The layering, innermost first:
 cmd/bleat ──▶ internal/cli ──▶ internal/store
                  │   │             ▲
                  │   └──────────▶ bleat (facade) ──▶ internal/store
-                 ▼                  ▲
-            internal/mcp ───────────┘
+                 ▼                             └──▶ internal/remotesync ──▶ internal/store
+            internal/mcp ───────────┘              (GitHub adapter: stdlib net/http)
                                     ▲
                                     └── future external consumer (e.g. the yaah harness)
 ```
@@ -124,8 +124,13 @@ facade in non-test code. The one back-edge — internal/mcp's TESTS importing
 internal/cli for the parity comparison — is test-only.
 
 - `internal/store` is the self-contained core: file-per-issue storage, derived
-  ready/blocked, memories, search, doctor, GitHub sync, and deterministic
-  envelope rendering. It imports NO other bleat package.
+  ready/blocked, memories, search, doctor, the `metadata.sync` bookmark, and
+  deterministic envelope rendering. It imports NO other bleat package.
+- `internal/remotesync` (M7/1, `bleat-c6zm`) is the backend-neutral sync
+  engine: the `Remote` port, the push plan/apply policies (hoisted from
+  `internal/cli` so CLI, MCP and embedders share ONE implementation), the
+  GitHub REST adapter and a fake for tests. It imports only `internal/store`
+  and stdlib.
 - `internal/cli` is the presentation layer (verbs, flags, exit codes), built ON
   the store.
 - The root `bleat` package is a **curated wrapper, not wholesale promotion**:
@@ -156,11 +161,12 @@ Why a curated wrapper plus type **aliases** rather than copies:
   `StatsJSON`, …) are forwarded verbatim, so an embedding consumer emits the
   EXACT bytes the CLI prints — the pinned JSON in `docs/API.md` cannot drift
   between the CLI and a library caller.
-- **stdlib-only guarantee**: the facade's only non-stdlib import is
-  `internal/store`, so an embedding consumer inherits zero third-party
+- **stdlib-only guarantee**: the facade's only non-stdlib imports are
+  `internal/store` and `internal/remotesync` (both bleat-internal and
+  stdlib-only themselves), so an embedding consumer inherits zero third-party
   dependencies. The module's `go.mod` now carries the MCP SDK (owner-accepted
-  for M6), but it is confined to `internal/mcp`: no facade or store code
-  imports it, so the guarantee holds at the package level.
+  for M6), but it is confined to `internal/mcp`: no facade, store or sync
+  code imports it, so the guarantee holds at the package level.
 
 Verb-level composition now lives in the facade (M6): `Create`/`Update`
 (the CLI's defaults, presence semantics and validation messages),
