@@ -38,12 +38,4 @@ func gitOut(t *testing.T, dir string, args ...string) string {
 	return string(out)
 }
 
-// requireGit skips the test when no git binary is available.
-func requireGit(t *testing.T) {
-	t.Helper()
-	if _, err := exec.LookPath("git"); err != nil {
-		t.Skip("git binary not available:", err)
-	}
-}
-
 var _ = os.Getenv // keep os linked while helpers evolve

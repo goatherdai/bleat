@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -417,11 +416,4 @@ func (g *GitHubRemote) ParseRef(ref string) (string, int, bool) {
 		}
 	}
 	return "", 0, false
-}
-
-// githubAPIBaseOverride lets tests point the CLI at an httptest server. It is
-// read by the CLI's repo/adapter wiring, not by the adapter itself (the
-// facade constructor takes the base URL explicitly).
-func githubAPIBaseOverride() string {
-	return strings.TrimRight(strings.TrimSpace(os.Getenv("BLEAT_GITHUB_API_BASE")), "/")
 }
