@@ -132,7 +132,7 @@ func (s *Store) Doctor() (*DoctorReport, error) {
 		rep.add("prefix", CheckOK, "every id uses the configured prefix")
 	}
 
-	var orphans, dupes []string
+	var orphans, dupes, badTypes []string
 	for _, iss := range issues {
 		seen := map[string]bool{}
 		for _, d := range iss.Dependencies {
@@ -144,6 +144,9 @@ func (s *Store) Doctor() (*DoctorReport, error) {
 				dupes = append(dupes, iss.ID+" -> "+d.DependsOnID)
 			}
 			seen[key] = true
+			if !ValidDepType(d.Type) {
+				badTypes = append(badTypes, fmt.Sprintf("%s -> %s (%q)", iss.ID, d.DependsOnID, d.Type))
+			}
 		}
 	}
 	// Dangling and duplicate edges never gate reads (a dangling edge is
@@ -159,6 +162,14 @@ func (s *Store) Doctor() (*DoctorReport, error) {
 		rep.add("dependencies", CheckWarn, "duplicate edge(s): "+limitJoin(dupes, 5))
 	default:
 		rep.add("dependencies", CheckOK, "no dangling or duplicate edges")
+	}
+	// Unknown edge types never gate reads, so they warn (never fail) — legacy
+	// stores written before --type validation can be cleaned up deliberately.
+	if len(badTypes) > 0 {
+		rep.add("dep_types", CheckWarn,
+			"unknown edge type(s): "+limitJoin(badTypes, 5)+" (use "+strings.Join(DepTypes, ", ")+")")
+	} else {
+		rep.add("dep_types", CheckOK, "every edge uses a known type")
 	}
 
 	tracked := cfgErr == nil && cfg.TrackMemories

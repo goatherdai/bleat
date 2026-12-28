@@ -12,7 +12,7 @@ type depIn struct {
 	Action      string `json:"action,omitempty" jsonschema:"add, remove or list (required)"`
 	ID          string `json:"id,omitempty" jsonschema:"the dependent issue id (required)"`
 	DependsOnID string `json:"depends_on_id,omitempty" jsonschema:"the target issue id (required for add/remove)"`
-	Type        string `json:"type,omitempty" jsonschema:"blocks (default), related or parent; legacy spellings normalized"`
+	Type        string `json:"type,omitempty" jsonschema:"blocks (default), related, parent, discovered-from or duplicates; legacy spellings normalized; unknown types rejected"`
 	Actor       string `json:"actor,omitempty" jsonschema:"actor for created_by on add (default: server actor)"`
 }
 
@@ -45,7 +45,7 @@ func registerDepTools(s *Server) {
 				if err != nil {
 					return "", err
 				}
-				return bleat.DepActionJSON(id, in.DependsOnID, res.Type, res.Action), nil
+				return bleat.DepActionResultJSON(id, in.DependsOnID, res), nil
 			case "remove":
 				if in.DependsOnID == "" {
 					return "", fmt.Errorf("dep remove needs a depends_on_id")
@@ -54,7 +54,7 @@ func registerDepTools(s *Server) {
 				if err != nil {
 					return "", err
 				}
-				return bleat.DepActionJSON(id, in.DependsOnID, res.Type, res.Action), nil
+				return bleat.DepActionResultJSON(id, in.DependsOnID, res), nil
 			case "list":
 				ix, err := st.Index()
 				if err != nil {

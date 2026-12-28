@@ -36,6 +36,7 @@ type (
 	ImportCensus = store.ImportCensus
 	SyncState    = store.SyncState
 	SyncResult   = git.SyncResult
+	DepResult    = store.DepResult
 )
 
 // Issue statuses. "blocked" is derived at read time and never stored.
@@ -47,10 +48,15 @@ const (
 
 // Dependency types. An edge is stored once, on the dependent issue.
 const (
-	DepBlocks  = store.DepBlocks
-	DepRelated = store.DepRelated
-	DepParent  = store.DepParent
+	DepBlocks         = store.DepBlocks
+	DepRelated        = store.DepRelated
+	DepParent         = store.DepParent
+	DepDiscoveredFrom = store.DepDiscoveredFrom
+	DepDuplicates     = store.DepDuplicates
 )
+
+// DepTypes is the closed vocabulary of canonical dependency edge types.
+var DepTypes = store.DepTypes
 
 // Doctor check statuses. A warn never fails; a fail does.
 const (
@@ -90,8 +96,24 @@ func NewUUID() string { return store.NewUUID() }
 // Slugify folds text into a memory-key slug.
 func Slugify(text string) string { return store.Slugify(text) }
 
-// NormalizeDepType folds a dependency-type spelling onto blocks/related/parent.
+// NormalizeDepType folds a dependency-type spelling onto the canonical vocabulary.
 func NormalizeDepType(t string) string { return store.NormalizeDepType(t) }
+
+// ValidDepType reports whether t normalizes to a documented dependency type.
+func ValidDepType(t string) bool { return store.ValidDepType(t) }
+
+// ValidateDepType checks a dep type against the closed vocabulary and returns
+// its canonical spelling; empty defaults to blocks.
+func ValidateDepType(t string) (string, error) { return store.ValidateDepType(t) }
+
+// DepEdgeType returns the canonical type of the existing edge to dependsOn.
+func DepEdgeType(i *Issue, dependsOn string) string { return store.DepEdgeType(i, dependsOn) }
+
+// DepTypesToRemove returns the sorted, unique canonical types of edges to
+// dependsOn that RemoveDependency would drop.
+func DepTypesToRemove(i *Issue, dependsOn, typ string) []string {
+	return store.DepTypesToRemove(i, dependsOn, typ)
+}
 
 // NormalizeLabels trims, de-duplicates and drops state-duplicating labels.
 func NormalizeLabels(labels []string) []string { return store.NormalizeLabels(labels) }

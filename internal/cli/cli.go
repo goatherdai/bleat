@@ -146,21 +146,15 @@ func Run(args []string, env *Env) int {
 	}
 	env.json = f.truthy("json")
 	if f.truthy("help") || f.truthy("h") {
-		env.usage()
-		return 0
+		return env.printHelp(f.positional)
 	}
 	if len(f.positional) == 0 {
-		switch {
-		case f.truthy("help") || f.truthy("h"):
-			env.usage()
-			return 0
-		case f.truthy("version"):
+		if f.truthy("version") {
 			fmt.Fprintln(env.Stdout, versionString())
 			return 0
-		default:
-			env.usage()
-			return 2
 		}
+		env.usage()
+		return 2
 	}
 	verb := f.positional[0]
 	operands := f.positional[1:]
@@ -170,8 +164,7 @@ func Run(args []string, env *Env) int {
 		fmt.Fprintln(env.Stdout, versionString())
 		return 0
 	case "help", "-h", "--help":
-		env.usage()
-		return 0
+		return env.printHelp(operands)
 	}
 	if f.present("dir") && verb != "init" {
 		return env.usagef("--dir is only valid for init")
@@ -233,28 +226,34 @@ var commands = map[string]command{
 	"mcp":      {func(e *Env, f *flags, _ []string) int { return e.cmdMCP(f) }, false},
 }
 
-func (e *Env) usage() {
-	fmt.Fprintln(e.Stderr, "bleat — a git-native issue tracker")
-	fmt.Fprintln(e.Stderr, "")
-	fmt.Fprintln(e.Stderr, "  init --prefix=<p>                    create .issues/")
-	fmt.Fprintln(e.Stderr, "  init --remote=<url>                  nested issues repo: write the pointer + materialize")
-	fmt.Fprintln(e.Stderr, "  create <title> [flags]               new issue")
-	fmt.Fprintln(e.Stderr, "  show|comments <id>...                read issues")
-	fmt.Fprintln(e.Stderr, "  list|ready|blocked [filters]         query issues")
-	fmt.Fprintln(e.Stderr, "  update <id> [--claim]                modify an issue")
-	fmt.Fprintln(e.Stderr, "  close|reopen <id>...                 state changes")
-	fmt.Fprintln(e.Stderr, "  dep add|remove|list <id> [<other>]   dependency edges")
-	fmt.Fprintln(e.Stderr, "  comment|note <id> <text>             append prose")
-	fmt.Fprintln(e.Stderr, "  search <query> [--status= --label=]  title/id substring search")
-	fmt.Fprintln(e.Stderr, "  remember <text> [--key=<k>]          store a memory")
-	fmt.Fprintln(e.Stderr, "  recall|forget <key>                  read or delete a memory")
-	fmt.Fprintln(e.Stderr, "  memories [keyword]                   list memories")
-	fmt.Fprintln(e.Stderr, "  prime | doctor | stats | where | version")
-	fmt.Fprintln(e.Stderr, "  github push [--dry-run] [--repo=o/n]  mirror issues to GitHub")
-	fmt.Fprintln(e.Stderr, "  github pull [--dry-run] [--repo=o/n]  reconcile GitHub edits back into bleat")
-	fmt.Fprintln(e.Stderr, "  sync --push|--pull|--all [--remote]   git push/pull (--dry-run)")
-	fmt.Fprintln(e.Stderr, "  import <file.jsonl> | export [file]  JSONL interchange")
-	fmt.Fprintln(e.Stderr, "  mcp                                  MCP server over stdio")
+func (e *Env) usage() { e.writeUsage(e.Stderr) }
+
+// writeUsage prints the global verb summary to w. Explicit help uses stdout;
+// usage errors use stderr.
+func (e *Env) writeUsage(w io.Writer) {
+	fmt.Fprintln(w, "bleat — a git-native issue tracker")
+	fmt.Fprintln(w, "")
+	fmt.Fprintln(w, "  init --prefix=<p>                    create .issues/")
+	fmt.Fprintln(w, "  init --remote=<url>                  nested issues repo: write the pointer + materialize")
+	fmt.Fprintln(w, "  create <title> [flags]               new issue")
+	fmt.Fprintln(w, "  show|comments <id>...                read issues")
+	fmt.Fprintln(w, "  list|ready|blocked [filters]         query issues")
+	fmt.Fprintln(w, "  update <id> [--claim]                modify an issue")
+	fmt.Fprintln(w, "  close|reopen <id>...                 state changes")
+	fmt.Fprintln(w, "  dep add|remove|list <id> [<other>]   dependency edges")
+	fmt.Fprintln(w, "  comment|note <id> <text>             append prose")
+	fmt.Fprintln(w, "  search <query> [--status= --label=]  title/id substring search")
+	fmt.Fprintln(w, "  remember <text> [--key=<k>]          store a memory")
+	fmt.Fprintln(w, "  recall|forget <key>                  read or delete a memory")
+	fmt.Fprintln(w, "  memories [keyword]                   list memories")
+	fmt.Fprintln(w, "  prime | doctor | stats | where | version")
+	fmt.Fprintln(w, "  github push [--dry-run] [--repo=o/n]  mirror issues to GitHub")
+	fmt.Fprintln(w, "  github pull [--dry-run] [--repo=o/n]  reconcile GitHub edits back into bleat")
+	fmt.Fprintln(w, "  sync --push|--pull|--all [--remote]   git push/pull (--dry-run)")
+	fmt.Fprintln(w, "  import <file.jsonl> | export [file]  JSONL interchange")
+	fmt.Fprintln(w, "  mcp                                  MCP server over stdio")
+	fmt.Fprintln(w, "")
+	fmt.Fprintln(w, "  Run 'bleat help <verb>' or '<verb> --help' for per-command flags.")
 }
 
 // notInitialized is the not-initialized contract: exit 3, this stderr.

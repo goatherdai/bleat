@@ -79,6 +79,8 @@ func TestRenderParityWithStore(t *testing.T) {
 		{"ShowJSON", bleat.ShowJSON(ix.Issues, ix), store.ShowJSON(storeIx.Issues, storeIx)},
 		{"DepListJSON", bleat.DepListJSON(ix.Issues[0], ix.Issues), store.DepListJSON(storeIx.Issues[0], storeIx.Issues)},
 		{"DepActionJSON", bleat.DepActionJSON("bt-x1", "bt-x2", bleat.DepBlocks, "added"), store.DepActionJSON("bt-x1", "bt-x2", store.DepBlocks, "added")},
+		{"DepActionResultJSON", bleat.DepActionResultJSON("bt-x1", "bt-x2", bleat.DepResult{Type: "parent", Types: []string{"blocks", "parent"}, Action: "removed"}), store.DepActionResultJSON("bt-x1", "bt-x2", store.DepResult{Type: "parent", Types: []string{"blocks", "parent"}, Action: "removed"})},
+		{"IssuesSummaryJSON", bleat.IssuesSummaryJSON(ix.Issues, ix), store.IssuesSummaryJSON(storeIx.Issues, storeIx)},
 		{"CommentJSON", bleat.CommentJSON("bt-x1", comment), store.CommentJSON("bt-x1", comment)},
 		{"CommentsJSON", bleat.CommentsJSON("bt-x1", ix.Issues[0].Comments), store.CommentsJSON("bt-x1", ix.Issues[0].Comments)},
 		{"InitJSON", bleat.InitJSON(s.Dir(), "bt", false), store.InitJSON(s.Dir(), "bt", false)},

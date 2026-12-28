@@ -28,8 +28,10 @@ its `.beads/` is read-only history (migrated losslessly via `docs/MIGRATION.md`)
 
 ```bash
 bleat ready --json          # available work (open, unblocked; default 100, --limit 0 = all)
-bleat show <id> --json      # full issue incl. comments
+bleat show <id> --json      # full issue incl. comments (ALWAYS an array, even for one ID)
 bleat list --json           # all non-closed (no default cap); --status/--label/--title filters
+bleat list --json --summary # lean envelopes (ids, state, labels, timestamps, counts)
+bleat help <verb>           # per-verb synopsis + flags (or `<verb> --help`)
 bleat create "Title" -d "description" --json
 bleat update <id> --claim --json   # atomic claim: assignee + in_progress + started_at
 bleat close <id> --reason "..." --json
@@ -66,10 +68,15 @@ bleat prime                 # workflow context block
 - Derived fields ALWAYS present: `is_blocked`, `blocked_by`,
   `dependency_count`, `dependent_count`, `comment_count`, `revision`.
 - `dependencies` = edges `{depends_on_id, type, created_at, created_by}`.
-  Only `blocks` edges gate readiness; `parent`/`related`/`discovered-from`/
-  `duplicates` do not block.
+  Types are CLOSED: `blocks`, `related`, `parent`, `discovered-from`,
+  `duplicates` (unknown `--type` is a usage error, exit 2). Only `blocks`
+  edges gate readiness; the other four do not block. `dep add/remove` report
+  the ACTUAL affected edge type(s), not a defaulted filter.
 - View rule: `show` includes `comments`; list-shaped verbs omit the array
-  (counts still present).
+  (counts still present). `show` is ALWAYS an array, even for a single ID.
+- `--json --summary` on `list`/`ready`/`blocked`/`search` emits lean objects
+  (identity, state, labels, timestamps, derived counts) without prose,
+  dependencies, comments or `metadata.sync`.
 - Migration-preserved unknown fields live in storage/export only — never in
   CLI envelopes.
 

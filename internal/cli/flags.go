@@ -21,7 +21,8 @@ var canonical = map[string]string{
 	"d": "description", "p": "priority", "t": "type", "l": "labels",
 	"n": "notes", "a": "assignee", "label": "labels",
 	"acceptance-criteria": "acceptance", "issue-type": "type",
-	"desc": "description",
+	"desc": "description", "dry_run": "dry-run", "track_memories": "track-memories",
+	"h": "help",
 }
 
 // valueFlags take the next token as their value when written without "=".
@@ -46,6 +47,7 @@ var knownFlags = map[string]bool{
 	"notes": true, "claim": true, "reason": true,
 	"key": true, "output": true, "file": true, "dry-run": true, "dry_run": true,
 	"repo": true, "push": true, "pull": true, "all": true, "remote": true,
+	"summary": true,
 }
 
 func canonicalName(name string) string {

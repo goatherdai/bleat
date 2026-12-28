@@ -160,9 +160,10 @@ func TestDepAchievedSemantics(t *testing.T) {
 	if err != nil || res.Action != "added" || res.Type != bleat.DepRelated {
 		t.Fatalf("AddDep: res=%+v err=%v", res, err)
 	}
-	// A duplicate add is unchanged regardless of the requested type.
+	// A duplicate add is unchanged regardless of the requested type, and
+	// reports the type the store actually holds (related), not the default.
 	res, err = s.AddDep("bt-a", "bt-b", "", "alice", composeNow)
-	if err != nil || res.Action != "unchanged" || res.Type != bleat.DepBlocks {
+	if err != nil || res.Action != "unchanged" || res.Type != bleat.DepRelated || len(res.Types) != 0 {
 		t.Fatalf("duplicate AddDep: res=%+v err=%v", res, err)
 	}
 	if _, err := s.AddDep("bt-a", "bt-ghost", "", "alice", composeNow); err == nil || err.Error() != "unknown dependency target: bt-ghost" {
@@ -186,7 +187,8 @@ func TestDepAchievedSemantics(t *testing.T) {
 		t.Fatalf("AddDep parent: %v", err)
 	}
 	res, err = s.RemoveDep("bt-a", "bt-b", "", composeNow)
-	if err != nil || res.Action != "removed" || res.Type != bleat.DepBlocks {
+	if err != nil || res.Action != "removed" || res.Type != bleat.DepParent ||
+		len(res.Types) != 1 || res.Types[0] != bleat.DepParent {
 		t.Fatalf("untyped remove: res=%+v err=%v", res, err)
 	}
 }

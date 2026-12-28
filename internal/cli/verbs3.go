@@ -32,7 +32,7 @@ func (e *Env) cmdSearch(f *flags, operands []string) int {
 	}
 	issues := ix.Search(query, flt, limit)
 	if e.json {
-		e.printJSON(store.IssuesJSON(issues, ix))
+		e.printIssuesJSON(f, issues, ix)
 		return 0
 	}
 	for _, i := range issues {

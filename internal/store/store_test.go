@@ -207,6 +207,70 @@ func TestDepTypeNormalization(t *testing.T) {
 	}
 }
 
+// TestDepTypeValidation pins the closed vocabulary and its canonical spellings.
+func TestDepTypeValidation(t *testing.T) {
+	for in, want := range map[string]string{
+		"":                store.DepBlocks,
+		"blocked-by":      store.DepBlocks,
+		"relates-to":      store.DepRelated,
+		"parent-child":    store.DepParent,
+		"discovered-from": store.DepDiscoveredFrom,
+		"duplicateS":      store.DepDuplicates,
+	} {
+		got, err := store.ValidateDepType(in)
+		if err != nil || got != want {
+			t.Fatalf("ValidateDepType(%q) = %q, %v; want %q", in, got, err, want)
+		}
+		if !store.ValidDepType(in) {
+			t.Fatalf("ValidDepType(%q) = false, want true", in)
+		}
+	}
+	for _, bad := range []string{"bogus", "blocks,related", "depends_on_extra"} {
+		if store.ValidDepType(bad) {
+			t.Errorf("ValidDepType(%q) = true, want false", bad)
+		}
+		if _, err := store.ValidateDepType(bad); err == nil {
+			t.Errorf("ValidateDepType(%q) = nil, want error", bad)
+		}
+	}
+}
+
+func TestDepResultHelpers(t *testing.T) {
+	iss := baseIssue("spike-a", time.Now())
+	iss.AddDependency(store.Dependency{DependsOnID: "spike-b", Type: "parent"})
+	if got := store.DepEdgeType(iss, "spike-b"); got != store.DepParent {
+		t.Fatalf("DepEdgeType = %q, want parent", got)
+	}
+	// Two edges to the same target can exist in hand-edited/legacy stores.
+	iss.Dependencies = append(iss.Dependencies,
+		store.Dependency{DependsOnID: "spike-b", Type: "blocks"})
+	if got := store.DepEdgeType(iss, "spike-b"); got != store.DepParent {
+		t.Fatalf("DepEdgeType = %q, want first edge parent", got)
+	}
+	all := store.DepTypesToRemove(iss, "spike-b", "")
+	if !equal(all, []string{"blocks", "parent"}) {
+		t.Fatalf("DepTypesToRemove(any) = %v", all)
+	}
+	one := store.DepTypesToRemove(iss, "spike-b", "relates-to")
+	if len(one) != 0 {
+		t.Fatalf("DepTypesToRemove(related) = %v, want empty", one)
+	}
+	// No singular `type` when multiple edge types were removed; `type` is
+	// omitted when an absent any-type remove carries no filter.
+	single := store.DepActionResultJSON("spike-a", "spike-b", store.DepResult{Type: "parent", Types: []string{"parent"}, Action: "removed"})
+	if !contains(single, `"type":"parent"`) || contains(single, `"types"`) {
+		t.Fatalf("single-type result = %s", single)
+	}
+	multi := store.DepActionResultJSON("spike-a", "spike-b", store.DepResult{Types: []string{"blocks", "parent"}, Action: "removed"})
+	if contains(multi, `"type"`) || !contains(multi, `"types":["blocks","parent"]`) {
+		t.Fatalf("multi-type result = %s", multi)
+	}
+	absent := store.DepActionResultJSON("spike-a", "spike-b", store.DepResult{Action: "unchanged"})
+	if contains(absent, `"type"`) || contains(absent, `"types"`) {
+		t.Fatalf("absent result = %s", absent)
+	}
+}
+
 // TestDanglingDependencyDoesNotBlock: an edge to a missing issue must not
 // deadlock work ("cannot say" is not "blocks").
 func TestDanglingDependencyDoesNotBlock(t *testing.T) {

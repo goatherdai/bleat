@@ -205,23 +205,22 @@ func (e *Env) cmdDep(f *flags, operands []string) int {
 		if !ok {
 			return 1
 		}
-		typ := f.last("type")
-		if typ == "" {
-			typ = store.DepBlocks
+		typ, err := store.ValidateDepType(f.last("type"))
+		if err != nil {
+			return e.usagef("%v", err)
 		}
-		typ = store.NormalizeDepType(typ)
 		target := operands[2]
 		if !e.exists(target) {
 			return e.failf("unknown dependency target: %s", target)
 		}
-		action := "unchanged"
-		if iss.AddDependency(store.Dependency{
+		res := store.DepResult{Action: "unchanged", Type: store.DepEdgeType(iss, target)}
+		if res.Type == "" && iss.AddDependency(store.Dependency{
 			DependsOnID: target,
 			Type:        typ,
 			CreatedAt:   store.NewT(time.Now()),
 			CreatedBy:   e.Actor,
 		}) {
-			action = "added"
+			res = store.DepResult{Type: typ, Types: []string{typ}, Action: "added"}
 			iss.UpdatedAt = store.NewT(time.Now())
 			if err := e.Store.Save(iss); err != nil {
 				return e.fail(err)
@@ -231,7 +230,7 @@ func (e *Env) cmdDep(f *flags, operands []string) int {
 			}
 		}
 		if e.json {
-			e.printJSON(store.DepActionJSON(id, target, typ, action))
+			e.printJSON(store.DepActionResultJSON(id, target, res))
 		}
 		return 0
 	case "remove":
@@ -242,26 +241,34 @@ func (e *Env) cmdDep(f *flags, operands []string) int {
 		if !ok {
 			return 1
 		}
-		rawType := f.last("type")
-		rmType := rawType
-		if rmType != "" {
-			rmType = store.NormalizeDepType(rmType)
-		}
-		typ := store.NormalizeDepType(rawType)
-		target := operands[2]
-		action := "unchanged"
-		if iss.RemoveDependency(target, rmType) {
-			action = "removed"
-			iss.UpdatedAt = store.NewT(time.Now())
-			if err := e.Store.Save(iss); err != nil {
-				return e.fail(err)
+		rmType := ""
+		if raw := f.last("type"); raw != "" {
+			var err error
+			rmType, err = store.ValidateDepType(raw)
+			if err != nil {
+				return e.usagef("%v", err)
 			}
-			if code := e.commitWrite("bleat: dep remove " + id); code != 0 {
-				return code
+		}
+		target := operands[2]
+		types := store.DepTypesToRemove(iss, target, rmType)
+		res := store.DepResult{Type: rmType, Action: "unchanged"}
+		if len(types) > 0 {
+			res = store.DepResult{Types: types, Action: "removed"}
+			if len(types) == 1 {
+				res.Type = types[0]
+			}
+			if iss.RemoveDependency(target, rmType) {
+				iss.UpdatedAt = store.NewT(time.Now())
+				if err := e.Store.Save(iss); err != nil {
+					return e.fail(err)
+				}
+				if code := e.commitWrite("bleat: dep remove " + id); code != 0 {
+					return code
+				}
 			}
 		}
 		if e.json {
-			e.printJSON(store.DepActionJSON(id, target, typ, action))
+			e.printJSON(store.DepActionResultJSON(id, target, res))
 		}
 		return 0
 	case "list":

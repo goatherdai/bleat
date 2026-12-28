@@ -137,15 +137,75 @@ func depListEdge(other string, d Dependency, dir string) []kv {
 	return o
 }
 
-// DepActionJSON is the dep add/remove result.
+// DepResult reports the ACHIEVED outcome of a dep add/remove. Type names the
+// single canonical edge type involved (or the normalized filter on an
+// unchanged typed remove, or "" when no type applies); Types lists every
+// canonical type actually written, sorted and unique, and is empty on
+// unchanged. Rendering via DepActionResultJSON never claims a type the edge(s)
+// did not have.
+type DepResult struct {
+	Action string
+	Type   string
+	Types  []string
+}
+
+// DepActionJSON is the dep add/remove result with a caller-supplied type.
 func DepActionJSON(issueID, dependsOn, typ, action string) string {
 	var o []kv
 	o = addKV(o, "issue_id", jsonStr(issueID), true)
 	o = addKV(o, "depends_on_id", jsonStr(dependsOn), true)
-	o = addKV(o, "type", jsonStr(typ), true)
+	o = addKV(o, "type", jsonStr(typ), typ != "")
 	o = addKV(o, "action", jsonStr(action), true)
 	sortKV(o)
 	return renderObject(o, false, 0)
+}
+
+// DepActionResultJSON renders the achieved dep action: `type` is the actual
+// canonical edge type when one type is involved, `types` is the sorted array of
+// all affected types when more than one edge type was removed, and neither
+// field appears when no type applies (an absent any-type remove).
+func DepActionResultJSON(issueID, dependsOn string, res DepResult) string {
+	typ := res.Type
+	if len(res.Types) == 1 {
+		typ = res.Types[0]
+	}
+	var o []kv
+	o = addKV(o, "issue_id", jsonStr(issueID), true)
+	o = addKV(o, "depends_on_id", jsonStr(dependsOn), true)
+	o = addKV(o, "action", jsonStr(res.Action), true)
+	o = addKV(o, "type", jsonStr(typ), typ != "" && len(res.Types) <= 1)
+	if len(res.Types) > 1 {
+		o = addKV(o, "types", jsonStrs(res.Types), true)
+	}
+	sortKV(o)
+	return renderObject(o, false, 0)
+}
+
+// IssuesSummaryJSON renders lean list-shaped envelopes for machine consumers:
+// identity, sortable state fields, labels, timestamps and derived counts —
+// without prose (description/design/acceptance/notes), edges, comments,
+// metadata.sync transport bookkeeping or revision.
+func IssuesSummaryJSON(issues []*Issue, ix *Index) string {
+	items := make([][]kv, 0, len(issues))
+	for _, i := range issues {
+		var o []kv
+		o = addKV(o, "id", jsonStr(i.ID), i.ID != "")
+		o = addKV(o, "title", jsonStr(i.Title), i.Title != "")
+		o = addKV(o, "status", jsonStr(i.Status), i.Status != "")
+		o = addKV(o, "priority", jsonInt(i.Priority), true)
+		o = addKV(o, "issue_type", jsonStr(i.IssueType), i.IssueType != "")
+		o = addKV(o, "assignee", jsonStr(i.Assignee), i.Assignee != "")
+		o = addKV(o, "labels", jsonStrs(i.Labels), len(i.Labels) > 0)
+		o = addKV(o, "created_at", jsonStr(i.CreatedAt.Nano()), !i.CreatedAt.IsZero())
+		o = addKV(o, "updated_at", jsonStr(i.UpdatedAt.Nano()), !i.UpdatedAt.IsZero())
+		o = addKV(o, "is_blocked", jsonBool(ix.IsBlocked(i.ID)), true)
+		o = addKV(o, "dependency_count", jsonInt(ix.DependencyCount(i.ID)), true)
+		o = addKV(o, "dependent_count", jsonInt(ix.DependentCount(i.ID)), true)
+		o = addKV(o, "comment_count", jsonInt(ix.CommentCount(i.ID)), true)
+		sortKV(o)
+		items = append(items, o)
+	}
+	return renderList(items, false, 0)
 }
 
 // CommentJSON renders one comment object for `bleat comment`.

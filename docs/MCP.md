@@ -94,7 +94,7 @@ include them.
 | `claim` | `id` (required), `actor` | issue object; atomic assignee + in_progress + started_at; refuses closed |
 | `close` | `ids[]`, `reason` (default `Closed`) | array of issue objects |
 | `reopen` | `ids[]` | array of issue objects |
-| `dep` | `action` (`add`\|`remove`\|`list`), `id`, `depends_on_id` (add/remove), `type` (default blocks; legacy spellings normalized), `actor` | add/remove: `{issue_id,depends_on_id,type,action}` with the ACHIEVED action (added\|removed\|unchanged); list: edges in both directions |
+| `dep` | `action` (`add`\|`remove`\|`list`), `id`, `depends_on_id` (add/remove), `type` (default blocks; legacy spellings normalized; closed vocabulary blocks/related/parent/discovered-from/duplicates, unknown → tool error), `actor` | add/remove: `{issue_id,depends_on_id,type,action}` (plus `types` when >1 edge type removed) with the ACHIEVED action (added\|removed\|unchanged) and the ACTUAL affected edge type(s); list: edges in both directions |
 | `comment` | `id`, `text` (whitespace-only refused), `actor` | comment object `{id,issue_id,author,text,created_at}` |
 | `comments` | `id` | array of comment objects |
 | `note` | `id`, `text` (appends; whitespace-only refused) | issue object |

@@ -71,6 +71,9 @@ func (s *Store) Create(spec CreateSpec, now time.Time) (*Issue, error) {
 			if sp.ID == "" || sp.ID == providedID {
 				continue
 			}
+			if _, err := ValidateDepType(sp.Type); err != nil {
+				return nil, err
+			}
 			if !s.exists(sp.ID) {
 				return nil, fmt.Errorf("unknown dependency target: %s", sp.ID)
 			}

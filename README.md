@@ -110,10 +110,12 @@ branch is immediately the single shared state.
 | `version` | print the version |
 
 Global flags: `--json`, `--actor=<name>`, `--limit`, `BLEAT_DIR` to point at a
-store. Exception: `mcp` takes only `--actor` — every other verb flag
-(`--json`, `--limit`, …) is a usage error under `mcp` (`--help` still prints
-usage, as everywhere). Full flag lists and every output shape live in
-[`docs/API.md`](docs/API.md) — it is the authoritative contract.
+store; `--json --summary` emits lean list envelopes. Run `bleat help <verb>`
+or `<verb> --help` for that verb's flags. Exception: `mcp` takes only
+`--actor` — every other verb flag (`--json`, `--limit`, …) is a usage error
+under `mcp` (`--help` still prints usage, as everywhere). Full flag lists and
+every output shape live in [`docs/API.md`](docs/API.md) — it is the
+authoritative contract.
 
 ## GitHub sync (push + pull)
 

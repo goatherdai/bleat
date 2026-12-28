@@ -6,6 +6,8 @@ package store
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
+	"sort"
 	"strings"
 	"time"
 )
@@ -19,10 +21,15 @@ const (
 
 // Dependency types. An edge is stored once, on the dependent issue.
 const (
-	DepBlocks  = "blocks"
-	DepRelated = "related"
-	DepParent  = "parent"
+	DepBlocks         = "blocks"
+	DepRelated        = "related"
+	DepParent         = "parent"
+	DepDiscoveredFrom = "discovered-from"
+	DepDuplicates     = "duplicates"
 )
+
+// DepTypes is the closed vocabulary of canonical dependency edge types.
+var DepTypes = []string{DepBlocks, DepRelated, DepParent, DepDiscoveredFrom, DepDuplicates}
 
 // T is an RFC3339 timestamp with optional sub-second precision. The zero value
 // means "unset" and is omitted from stored files and envelopes.
@@ -251,7 +258,7 @@ func (i *Issue) RemoveDependency(dependsOn, typ string) bool {
 	kept := i.Dependencies[:0]
 	removed := false
 	for _, d := range i.Dependencies {
-		if d.DependsOnID == dependsOn && (typ == "" || NormalizeDepType(typ) == d.Type) {
+		if d.DependsOnID == dependsOn && (typ == "" || NormalizeDepType(typ) == NormalizeDepType(d.Type)) {
 			removed = true
 			continue
 		}
@@ -259,6 +266,38 @@ func (i *Issue) RemoveDependency(dependsOn, typ string) bool {
 	}
 	i.Dependencies = kept
 	return removed
+}
+
+// DepEdgeType returns the canonical type of the existing edge to dependsOn,
+// or "" when no edge exists. Used to report the actual type on an unchanged
+// duplicate add.
+func DepEdgeType(i *Issue, dependsOn string) string {
+	for _, d := range i.Dependencies {
+		if d.DependsOnID == dependsOn {
+			return NormalizeDepType(d.Type)
+		}
+	}
+	return ""
+}
+
+// DepTypesToRemove returns the sorted, unique canonical types of edges to
+// dependsOn that RemoveDependency would drop (any type when typ is empty).
+// Used by both the CLI and the facade to report what was ACTUALLY removed.
+func DepTypesToRemove(i *Issue, dependsOn, typ string) []string {
+	var out []string
+	for _, d := range i.Dependencies {
+		if d.DependsOnID == dependsOn && (typ == "" || NormalizeDepType(typ) == NormalizeDepType(d.Type)) {
+			out = append(out, NormalizeDepType(d.Type))
+		}
+	}
+	sort.Strings(out)
+	unique := out[:0]
+	for _, t := range out {
+		if len(unique) == 0 || unique[len(unique)-1] != t {
+			unique = append(unique, t)
+		}
+	}
+	return unique
 }
 
 // NormalizeDepType folds the dep-type vocabulary onto bleat's three types.
@@ -272,6 +311,29 @@ func NormalizeDepType(t string) string {
 		return DepParent
 	}
 	return strings.ToLower(strings.TrimSpace(t))
+}
+
+// ValidDepType reports whether t normalizes to one of the documented dep types.
+// An empty string is valid (the default blocks edge).
+func ValidDepType(t string) bool {
+	norm := NormalizeDepType(t)
+	for _, known := range DepTypes {
+		if norm == known {
+			return true
+		}
+	}
+	return false
+}
+
+// ValidateDepType checks a user-supplied dep type against the closed vocabulary
+// and returns its canonical spelling. Empty defaults to blocks. Unknown types
+// are refused so typos never become durable store state.
+func ValidateDepType(t string) (string, error) {
+	norm := NormalizeDepType(t)
+	if !ValidDepType(norm) {
+		return "", fmt.Errorf("invalid dep type %q (use %s)", strings.TrimSpace(t), strings.Join(DepTypes, ", "))
+	}
+	return norm, nil
 }
 
 // NormalizeLabels trims, de-duplicates and drops state labels that duplicate

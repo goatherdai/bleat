@@ -34,9 +34,20 @@ func ShowJSON(issues []*Issue, ix *Index) string { return store.ShowJSON(issues,
 // DepListJSON renders every edge touching i, in both directions.
 func DepListJSON(i *Issue, all []*Issue) string { return store.DepListJSON(i, all) }
 
-// DepActionJSON renders the dep add/remove result.
+// DepActionJSON renders the dep add/remove result with a caller-supplied type.
 func DepActionJSON(issueID, dependsOn, typ, action string) string {
 	return store.DepActionJSON(issueID, dependsOn, typ, action)
+}
+
+// DepActionResultJSON renders the achieved dep action, reporting the actual
+// edge type(s) rather than a defaulted filter.
+func DepActionResultJSON(issueID, dependsOn string, res DepResult) string {
+	return store.DepActionResultJSON(issueID, dependsOn, res)
+}
+
+// IssuesSummaryJSON renders lean list-shaped envelopes for machine consumers.
+func IssuesSummaryJSON(issues []*Issue, ix *Index) string {
+	return store.IssuesSummaryJSON(issues, ix)
 }
 
 // CommentJSON renders one comment object.

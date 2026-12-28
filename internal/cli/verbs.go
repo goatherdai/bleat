@@ -115,6 +115,9 @@ func (e *Env) cmdCreate(f *flags, operands []string) int {
 		if spec.ID == "" || spec.ID == providedID {
 			continue
 		}
+		if _, err := store.ValidateDepType(spec.Type); err != nil {
+			return e.usagef("%v", err)
+		}
 		if !e.exists(spec.ID) {
 			return e.failf("unknown dependency target: %s", spec.ID)
 		}
@@ -250,6 +253,16 @@ func (e *Env) cmdShow(f *flags, operands []string) int {
 	return 0
 }
 
+// printIssuesJSON selects the full issue envelope or the lean --summary shape
+// for list-shaped verbs. Non-JSON output is already a one-line summary.
+func (e *Env) printIssuesJSON(f *flags, issues []*store.Issue, ix *store.Index) {
+	if f.truthy("summary") {
+		e.printJSON(store.IssuesSummaryJSON(issues, ix))
+		return
+	}
+	e.printJSON(store.IssuesJSON(issues, ix))
+}
+
 func (e *Env) cmdList(f *flags) int {
 	ix, ok := e.index()
 	if !ok {
@@ -261,7 +274,7 @@ func (e *Env) cmdList(f *flags) int {
 	}
 	issues := ix.List(flt)
 	if e.json {
-		e.printJSON(store.IssuesJSON(issues, ix))
+		e.printIssuesJSON(f, issues, ix)
 		return 0
 	}
 	for _, i := range issues {
@@ -297,7 +310,7 @@ func (e *Env) cmdReady(f *flags) int {
 		fmt.Fprintf(e.Stderr, "Showing %d of %d ready issues. Use --limit 0 for all.\n", len(shown), len(all))
 	}
 	if e.json {
-		e.printJSON(store.IssuesJSON(shown, ix))
+		e.printIssuesJSON(f, shown, ix)
 		return 0
 	}
 	for _, i := range shown {
@@ -313,7 +326,7 @@ func (e *Env) cmdBlocked(f *flags) int {
 	}
 	issues := ix.Blocked()
 	if e.json {
-		e.printJSON(store.IssuesJSON(issues, ix))
+		e.printIssuesJSON(f, issues, ix)
 		return 0
 	}
 	for _, i := range issues {
