@@ -1,5 +1,18 @@
 # Changelog
 
+## [2.1.0](https://github.com/goatherdai/bleat/compare/v2.0.0...v2.1.0) (2026-12-28)
+
+
+### Features
+
+* two-way GitHub sync — pull, merge, adopt (M7, epic bleat-lo6d) ([555d5ee](https://github.com/goatherdai/bleat/commit/555d5ee5671a331d15132abd4a13930018b6df6b))
+
+
+### Bug Fixes
+
+* **ci:** nm symbol check needs an unstripped build ([26829f6](https://github.com/goatherdai/bleat/commit/26829f67017118acd4cde0487df5d45973669151))
+* **ci:** nm|grep -q pipefail SIGPIPE false failure ([39e0746](https://github.com/goatherdai/bleat/commit/39e074652eee5ac7393bf19a8a4cd2d5938ef802))
+
 ## [2.0.0](https://github.com/goatherdai/bleat/compare/v1.4.0...v2.0.0) (2026-12-28)
 
 
