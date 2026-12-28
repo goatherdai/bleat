@@ -3,6 +3,8 @@ package cli_test
 import (
 	"bytes"
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"regexp"
 	"sort"
 	"strings"
@@ -17,8 +19,21 @@ type harness struct {
 	err *bytes.Buffer
 }
 
+// gitIdentity isolates a git identity into a temp global config so every git
+// invocation in this test tree (the test's own calls, the in-process CLI and
+// any subprocess) can commit on runners that carry no default identity.
+func gitIdentity(t *testing.T) {
+	t.Helper()
+	cfg := filepath.Join(t.TempDir(), "gitconfig")
+	if err := os.WriteFile(cfg, []byte("[user]\n\tname = CLI Bot\n\temail = cli@example.invalid\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("GIT_CONFIG_GLOBAL", cfg)
+}
+
 func newHarness(t *testing.T) *harness {
 	t.Helper()
+	gitIdentity(t)
 	out, errb := &bytes.Buffer{}, &bytes.Buffer{}
 	return &harness{
 		env: &cli.Env{Stdout: out, Stderr: errb, Cwd: t.TempDir(), Actor: "tester"},

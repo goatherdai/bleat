@@ -62,8 +62,22 @@ type e2e struct {
 	env    []string
 }
 
+// gitIdentity isolates a git identity into a temp global config so every git
+// invocation in this test tree (the test's own calls and the bleat binary)
+// can commit on runners that carry no default identity.
+func gitIdentity(t *testing.T) string {
+	t.Helper()
+	cfg := filepath.Join(t.TempDir(), "gitconfig")
+	if err := os.WriteFile(cfg, []byte("[user]\n\tname = E2E Bot\n\temail = e2e@example.invalid\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("GIT_CONFIG_GLOBAL", cfg)
+	return cfg
+}
+
 func newE2E(t *testing.T) *e2e {
 	t.Helper()
+	gitIdentity(t)
 	bin := buildBinary(t)
 	root := t.TempDir()
 	repo := filepath.Join(root, "repo")

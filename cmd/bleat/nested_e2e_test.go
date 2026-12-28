@@ -48,6 +48,7 @@ func nestedBleat(t *testing.T, bin, home, cwd string, args ...string) (string, s
 // git clean -ffdx is recovered by plain `bleat init`, a linked worktree
 // resolves to the main store, and doctor flags a broken pointer.
 func TestE2ENestedIssuesRepo(t *testing.T) {
+	gitIdentity(t)
 	bin := buildBinary(t)
 	root := t.TempDir()
 	home := filepath.Join(root, "home")
@@ -165,6 +166,7 @@ func TestE2ENestedIssuesRepo(t *testing.T) {
 // one issues repo through the remote — including the non-fast-forward retry
 // (PushWithRetry fetches, rebases, pushes again).
 func TestE2ENestedTwoClonesSync(t *testing.T) {
+	gitIdentity(t)
 	bin := buildBinary(t)
 	root := t.TempDir()
 	home := filepath.Join(root, "home")
