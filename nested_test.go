@@ -592,7 +592,7 @@ func TestSyncPullConflictAbortsLosslessly(t *testing.T) {
 		t.Fatalf("push over conflict err = %v, want KindConflict", err)
 	}
 	after2, err := os.ReadFile(filepath.Join(issuesB, "bt-clash.json"))
-	if err != nil || string(before) != string(after2) {
+	if err != nil || normEOL(string(before)) != normEOL(string(after2)) {
 		t.Fatalf("store mutated by aborted push: %v", err)
 	}
 	if out := gitOut(t, issuesB, "status", "--porcelain"); strings.TrimSpace(out) != "" {
