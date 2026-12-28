@@ -1,6 +1,6 @@
 ---
 name: git-native-issue-tracker
-description: Design for a standalone git-tracked issue tracker with its own bleat-native CLI/API (docs/API.md), one-way GitHub push sync, and a one-time bd import bridge. Coexists with beads; no interop goal.
+description: Design for a standalone git-tracked issue tracker with its own bleat-native CLI/API (docs/API.md), two-way GitHub sync (mirror push + reconciliation pull), and a one-time bd import bridge. Coexists with beads; no interop goal.
 status: draft
 ---
 
@@ -36,7 +36,7 @@ ongoing interchange format. **GitHub sync = one-way push first.** Working name `
 
 Goals: issues are git-tracked files that ride with checkouts/PRs/worktrees; no server,
 no Dolt, no DoltHub; a bleat-native CLI with one deterministic `--json` schema everywhere
-(`docs/API.md`); one-way GitHub push sync; lossless one-time migration preserving IDs.
+(`docs/API.md`); two-way GitHub sync (push + pull, M7); lossless one-time migration preserving IDs.
 Non-goals (v1): bd/beads interoperability or envelope compatibility (the bd surface was
 deliberately removed); bidirectional GitHub merge; daemons/HTTP serve; multi-repo
 hydration; leases/heartbeats; wisps/ephemeral issues; Jira/Linear/etc.; editing history.

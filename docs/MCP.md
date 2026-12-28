@@ -134,8 +134,12 @@ default applies (the CLI's `--actor`, else `$USER`/`$USERNAME`, else
 
 ### Deliberately not exposed
 
-The CLI verbs `init`, `import`, `export`, `github push`, `prime` and
-`version` are intentionally NOT MCP tools: init/import/export are one-time
-setup and interchange operations for the operator's shell, `github push`
-is an authenticated mirror operation, and prime/version are CLI context
-surfaces. Their omission is a design decision, not a gap.
+The CLI verbs `init`, `import`, `export`, `github push`, `github pull`,
+`prime` and `version` are intentionally NOT MCP tools: init/import/export
+are one-time setup and interchange operations for the operator's shell,
+`github push`/`github pull` are authenticated network operations against
+the remote mirror (an operator's decision to make, not an in-session
+tool call), and prime/version are CLI context surfaces. Their omission is
+a design decision, not a gap. The sync engine itself is facade-shared
+(`remotesync`: CLI, MCP and embedders use one implementation), so
+exposing pull/push as tools later is a pure addition, not a rework.
