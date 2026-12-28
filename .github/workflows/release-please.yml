@@ -98,7 +98,12 @@ jobs:
           # shipping a release binary that silently prints the default
           # version.
           go build -trimpath -o "$RUNNER_TEMP/bleat-nm" ./cmd/bleat
-          go tool nm "$RUNNER_TEMP/bleat-nm" | grep -q 'internal/cli\.version' \
+          # No pipe here: under `set -o pipefail`, `nm | grep -q` kills nm
+          # with SIGPIPE the moment grep matches — a found symbol reported
+          # as a failure. Write nm's output to a file and grep that.
+          go tool nm "$RUNNER_TEMP/bleat-nm" > "$RUNNER_TEMP/nm.out" \
+            || { echo "::error::go tool nm failed on $RUNNER_TEMP/bleat-nm"; exit 1; }
+          grep -q 'internal/cli\.version' "$RUNNER_TEMP/nm.out" \
             || { echo "::error::ldflags symbol internal/cli.version missing (checked unstripped $RUNNER_TEMP/bleat-nm)"; exit 1; }
 
       - uses: actions/upload-artifact@v4
