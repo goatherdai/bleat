@@ -1,5 +1,19 @@
 # Changelog
 
+## [2.1.1](https://github.com/goatherdai/bleat/compare/v2.1.0...v2.1.1) (2026-12-28)
+
+
+### Bug Fixes
+
+* nested mode on windows — separator-insensitive git path handling ([8186250](https://github.com/goatherdai/bleat/commit/8186250390bf9fd1bd98554971a4eaec821cf33e))
+
+
+### Tests
+
+* compare abort-lossless pulls by content, not worktree bytes ([87d6526](https://github.com/goatherdai/bleat/commit/87d652646d6ec37c2705dd589a7395233532ed2a))
+* hermetic git identity for the git-aware suites ([a446352](https://github.com/goatherdai/bleat/commit/a446352ced83e2c69dca80b0e54616965377c52b))
+* normalize EOL in the aborted-push byte comparison too ([8332c0e](https://github.com/goatherdai/bleat/commit/8332c0e0d7504fcb8d62de66e038982b37167e01))
+
 ## [2.1.0](https://github.com/goatherdai/bleat/compare/v2.0.0...v2.1.0) (2026-12-28)
 
 
