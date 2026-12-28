@@ -81,3 +81,55 @@ func (s *Store) ApplyPush(ctx context.Context, rem Remote, plan *PushPlan) (*Pus
 	defer s.mu.Unlock()
 	return remotesync.ApplyPush(ctx, s.s, rem, plan)
 }
+
+// Pull surface (M7/2–M7/3): the aliases and methods for two-way
+// reconciliation. PlanPull is the dry-run artifact AND the apply input;
+// ApplyPull writes the store only (no network) and aborts atomically on any
+// conflict.
+type (
+	// PullPlan is a computed pull: one action per remote issue plus the
+	// flattened conflicts and warnings.
+	PullPlan = remotesync.PullPlan
+	// PullAction is the planner's decision for one remote issue.
+	PullAction = remotesync.PullAction
+	// PullComment is one remote comment the plan adopts into bleat.
+	PullComment = remotesync.PullComment
+	// PullReport is the outcome of an applied pull.
+	PullReport = remotesync.PullReport
+	// PullResult is one issue's outcome in a pull report.
+	PullResult = remotesync.PullResult
+	// FieldConflict is one field changed on both sides since the base.
+	FieldConflict = remotesync.FieldConflict
+	// ConflictError is the atomic-abort signal: nothing was written.
+	ConflictError = remotesync.ConflictError
+)
+
+// Pull action kinds.
+const (
+	PullCreate = remotesync.PullCreate // adopt a remote-only issue into bleat
+	PullUpdate = remotesync.PullUpdate // merge remote changes into a local issue
+	PullSkip   = remotesync.PullSkip
+)
+
+// PlanPull computes the two-way reconciliation against rem for repo: what
+// would be adopted, merged or skipped and why, the comments it would adopt,
+// and the per-field conflicts that would force an atomic abort. It writes
+// NOTHING — not the store, not the remote — so it is the dry-run report and
+// the apply input in one. Plan → apply is one logical session.
+func (s *Store) PlanPull(ctx context.Context, rem Remote, repo string) (*PullPlan, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return remotesync.PlanPull(ctx, s.s, rem, repo)
+}
+
+// ApplyPull executes a pull plan against the store (no network: the plan
+// carries every remote fact). ATOMIC ON CONFLICT: a plan with conflicts
+// writes nothing and returns *ConflictError. Bookkeeping
+// (metadata.sync hash/base/pulled) advances only with the issue's own save.
+// It runs under the facade write lock; the commit of the writes stays the
+// caller's choice.
+func (s *Store) ApplyPull(ctx context.Context, plan *PullPlan) (*PullReport, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return remotesync.ApplyPull(ctx, s.s, plan)
+}
