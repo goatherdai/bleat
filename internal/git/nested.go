@@ -87,7 +87,9 @@ func GitfileTarget(dir string) string {
 	line := strings.TrimSpace(string(data))
 	const p = "gitdir: "
 	if strings.HasPrefix(line, p) {
-		return strings.TrimSpace(strings.TrimPrefix(line, p))
+		// git writes forward slashes even on windows; Clean normalizes the
+		// spelling so callers can compare against filepath.Join paths.
+		return filepath.Clean(strings.TrimSpace(strings.TrimPrefix(line, p)))
 	}
 	return ""
 }
@@ -188,11 +190,20 @@ func IsOwnRepo(dir string) bool {
 		return false
 	}
 	// git prints a canonical (symlink-resolved) path; compare both spellings.
-	if top == abs {
+	// On windows git prints forward slashes while filepath uses backslashes,
+	// so equality is separator-insensitive.
+	if pathEqual(top, abs) {
 		return true
 	}
-	if resolved, err := filepath.EvalSymlinks(abs); err == nil && top == resolved {
+	if resolved, err := filepath.EvalSymlinks(abs); err == nil && pathEqual(top, resolved) {
 		return true
 	}
 	return false
+}
+
+// pathEqual compares two absolute paths ignoring the separator spelling:
+// git prints forward slashes on every platform, while filepath.Join spells
+// backslashes on windows. Clean+ToSlash makes both sides canonical.
+func pathEqual(a, b string) bool {
+	return filepath.Clean(filepath.ToSlash(a)) == filepath.Clean(filepath.ToSlash(b))
 }
